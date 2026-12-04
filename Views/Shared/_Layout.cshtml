@@ -2,6 +2,10 @@
 @using RoomIQ.Models
 @inject SignInManager<ApplicationUser> SignInManager
 @inject UserManager<ApplicationUser> UserManager
+@{
+    ApplicationUser? currentUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
+    bool isLister = currentUser?.UserRole == "Lister";
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,22 +20,28 @@
     <header class="riq-nav sticky-top">
         <div class="container d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center gap-3">
-                <a class="riq-logo" asp-controller="Home" asp-action="Index">RoomKaroo</a>
+                <a class="riq-logo" asp-controller="Home" asp-action="@(isLister ? "ListerDashboard" : "Index")">RoomKaroo</a>
                 <nav class="d-none d-md-flex gap-1">
-                    <a class="riq-link" asp-controller="Home" asp-action="Index">Home</a>
-                    <a class="riq-link" asp-controller="Home" asp-action="FinderHome">Finder Home</a>
-                    <a class="riq-link" asp-controller="Home" asp-action="Roommates">Roommates</a>
-                    <a class="riq-link" asp-controller="Home" asp-action="ListerDashboard">Lister Dashboard</a>
+                    @if (isLister)
+                    {
+                        <a class="riq-link" asp-controller="Home" asp-action="ListerDashboard">Owner Dashboard</a>
+                    }
+                    else
+                    {
+                        <a class="riq-link" asp-controller="Home" asp-action="Index">Home</a>
+                        <a class="riq-link" asp-controller="Home" asp-action="FinderHome">Explore Hostels</a>
+                        @if (currentUser?.UserRole == "Finder")
+                        {
+                            <a class="riq-link" asp-controller="Home" asp-action="Roommates">Roommates</a>
+                        }
+                    }
                 </nav>
             </div>
 
             <div class="d-flex align-items-center gap-2">
-                @if (SignInManager.IsSignedIn(User))
+                @if (currentUser != null)
                 {
-                    var currentUser = await UserManager.GetUserAsync(User);
-                    <span class="small text-secondary me-2">
-                        <strong>@(currentUser?.FullName ?? User.Identity?.Name)</strong> (@currentUser?.UserRole)
-                    </span>
+                    <span class="riq-tag me-1 text-nowrap">@currentUser.FullName • @(isLister ? "Hostel Owner" : "Student")</span>
                     <a class="btn-outline-riq py-1 px-3" asp-controller="Account" asp-action="Logout">Logout</a>
                 }
                 else
@@ -51,13 +61,14 @@
 
     <footer class="border-top py-4 mt-5 bg-white">
         <div class="container d-flex justify-content-between small text-secondary">
-            <span><strong>RoomKaroo</strong> — Student Housing Directory</span>
+            <span><strong>RoomKaroo</strong> — Verified Student Housing Directory</span>
             <span>Lahore, Pakistan</span>
         </div>
     </footer>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

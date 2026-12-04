@@ -1,17 +1,16 @@
 ﻿@model List<RoomIQ.Models.Hostel>
 @{
-    ViewData["Title"] = "Lister Dashboard";
+    ViewData["Title"] = "Owner Dashboard";
     var inquiries = ViewBag.Inquiries as List<RoomIQ.Models.Inquiry> ?? new List<RoomIQ.Models.Inquiry>();
 }
 
 <div class="container mt-5">
     <div class="mb-4">
         <h2 class="fw-bold mb-1">Hostel Owner Dashboard</h2>
-        <p class="text-secondary small mb-0">Add or remove listings dynamically using AJAX and view student inquiries.</p>
+        <p class="text-secondary small mb-0">Manage your hostel listings and see inquiries from students.</p>
     </div>
 
     <div class="row g-4">
-        <!-- Add Hostel via $.ajax -->
         <div class="col-lg-4">
             <div class="riq-box">
                 <h5 class="fw-bold mb-3">Add New Hostel</h5>
@@ -40,18 +39,32 @@
                     </div>
                     <div class="mb-3">
                         <label class="riq-label">Monthly Rent (PKR)</label>
-                        <input id="hPrice" type="number" class="riq-input" required />
+                        <input id="hPrice" type="number" min="1" class="riq-input" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="riq-label">Street Address</label>
+                        <input id="hAddress" class="riq-input" placeholder="Street and landmark" />
                     </div>
                     <div class="mb-3">
                         <label class="riq-label">Facilities</label>
                         <input id="hFacilities" class="riq-input" placeholder="WiFi, Mess, AC" required />
                     </div>
-                    <div class="mb-3">
-                        <label class="riq-label">Owner Name</label>
-                        <input id="hOwner" class="riq-input" required />
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="riq-label">Available Beds</label>
+                            <input id="hBeds" type="number" min="0" class="riq-input" value="2" />
+                        </div>
+                        <div class="col-6">
+                            <label class="riq-label">Owner Name</label>
+                            <input id="hOwner" class="riq-input" required />
+                        </div>
                     </div>
                     <div class="mb-3">
-                        <label class="riq-label">WhatsApp (92...)</label>
+                        <label class="riq-label">Description</label>
+                        <textarea id="hDescription" rows="2" class="riq-input" placeholder="Rooms, meals, house rules"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="riq-label">WhatsApp Number</label>
                         <input id="hWhatsApp" class="riq-input" placeholder="923001234567" required />
                     </div>
                     <button type="submit" class="btn-dark-riq w-100">Publish Listing</button>
@@ -59,10 +72,9 @@
             </div>
         </div>
 
-        <!-- Listings Table & Student Inquiries -->
         <div class="col-lg-8">
             <div class="riq-box p-0 overflow-hidden mb-4">
-                <div class="p-3 border-bottom fw-semibold">Active Hostels</div>
+                <div class="p-3 border-bottom fw-semibold">Your Hostels</div>
                 <div class="table-responsive">
                     <table class="table mb-0 align-middle">
                         <thead class="small text-secondary bg-light">
@@ -90,10 +102,14 @@
                         </tbody>
                     </table>
                 </div>
+                @if (!Model.Any())
+                {
+                    <div class="p-3 text-secondary small" id="emptyHostels">You have not published any hostels yet.</div>
+                }
             </div>
 
             <div class="riq-box p-0 overflow-hidden">
-                <div class="p-3 border-bottom fw-semibold">Recent Student Inquiries (@inquiries.Count)</div>
+                <div class="p-3 border-bottom fw-semibold">Student Inquiries (@inquiries.Count)</div>
                 <div class="table-responsive">
                     <table class="table mb-0 align-middle small">
                         <thead class="text-secondary bg-light">
@@ -117,6 +133,10 @@
                         </tbody>
                     </table>
                 </div>
+                @if (!inquiries.Any())
+                {
+                    <div class="p-3 text-secondary small">No inquiries yet. They appear here when students contact you.</div>
+                }
             </div>
         </div>
     </div>
@@ -124,7 +144,6 @@
 
 @section Scripts {
     <script>
-        // $.ajax() — Add Hostel without reload
         $("#addHostelForm").submit(function (e) {
             e.preventDefault();
             var hostel = {
@@ -134,7 +153,10 @@
                 price: parseInt($("#hPrice").val()),
                 facilities: $("#hFacilities").val(),
                 ownerName: $("#hOwner").val(),
-                whatsApp: $("#hWhatsApp").val()
+                whatsApp: $("#hWhatsApp").val(),
+                address: $("#hAddress").val(),
+                availableBeds: parseInt($("#hBeds").val()) || 0,
+                description: $("#hDescription").val()
             };
 
             $.ajax({
@@ -145,21 +167,25 @@
                 success: function (res) {
                     var item = res.data;
                     var newRow = `<tr id="row-${item.id}">
-                        <td class="ps-3 fw-medium">${item.name}</td>
-                        <td>${item.area}</td>
-                        <td><span class="riq-tag">${item.gender}</span></td>
-                        <td>Rs. ${item.price.toLocaleString()}</td>
+                        <td class="ps-3 fw-medium">${esc(item.name)}</td>
+                        <td>${esc(item.area)}</td>
+                        <td><span class="riq-tag">${esc(item.gender)}</span></td>
+                        <td>Rs. ${Number(item.price).toLocaleString()}</td>
                         <td class="text-end pe-3">
                             <button type="button" class="btn-outline-riq py-1 px-2 small text-danger btn-delete" data-id="${item.id}">Delete</button>
                         </td>
                     </tr>`;
+                    $("#emptyHostels").remove();
                     $("#hostelTableBody").prepend(newRow);
                     $("#addHostelForm")[0].reset();
+                    $("#hBeds").val(2);
+                },
+                error: function (xhr) {
+                    alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not publish the listing. Please try again.");
                 }
             });
         });
 
-        // $.ajax() — Delete Hostel without reload
         $(document).on("click", ".btn-delete", function () {
             var id = $(this).data("id");
             if (!confirm("Delete this hostel?")) return;
@@ -171,6 +197,9 @@
                     if (res.success) {
                         $("#row-" + id).fadeOut(200, function () { $(this).remove(); });
                     }
+                },
+                error: function (xhr) {
+                    alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not delete this listing.");
                 }
             });
         });

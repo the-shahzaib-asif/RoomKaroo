@@ -1,0 +1,165 @@
+﻿@model RoomIQ.Models.Hostel
+@{
+    ViewData["Title"] = Model.Name;
+    bool isSaved = ViewBag.IsSaved ?? false;
+    var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
+    var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
+    var waText = System.Net.WebUtility.UrlEncode($"Assalam-o-Alaikum {Model.OwnerName}, I saw '{Model.Name}' ({Model.Area}) on RoomKaroo and wanted to ask about room availability.");
+    var waUrl = $"https://wa.me/{Model.WhatsApp}?text={waText}";
+    var mapUrl = $"https://www.google.com/maps/search/?api=1&query={System.Net.WebUtility.UrlEncode(Model.Address)}";
+}
+
+<div class="container mt-4">
+    <div class="mb-3">
+        <a asp-action="FinderHome" class="text-secondary text-decoration-none small fw-medium">← Back to all hostels</a>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Main Property Details -->
+        <div class="col-lg-8">
+            <div class="riq-card" style="height: auto;">
+                <img src="@Model.ImageUrl" alt="@Model.Name" style="width: 100%; height: 390px; object-fit: cover; border-bottom: 1px solid var(--border);" />
+                <div class="p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="d-flex gap-2">
+                            <span class="riq-tag">@Model.Gender Hostel</span>
+                            <span class="riq-tag">@Model.Area, Lahore</span>
+                            <span class="riq-tag">@Model.AvailableBeds Beds Available</span>
+                        </div>
+                        @if (ViewBag.CanSave)
+                        {
+                            <button type="button" id="btnDetailSave" class="btn-outline-riq py-1 px-3 small" data-id="@Model.Id">
+                                @(isSaved ? "Saved" : "Save Hostel")
+                            </button>
+                        }
+                    </div>
+
+                    <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">@Model.Name</h2>
+                    <div class="d-flex flex-wrap align-items-center gap-3 text-secondary small mb-4">
+                        <span>@Model.Address</span>
+                        <a href="@mapUrl" target="_blank" class="text-decoration-none fw-medium">View on Google Maps ↗</a>
+                    </div>
+
+                    <h6 class="riq-label mb-2">About This Hostel</h6>
+                    <p class="mb-4" style="line-height: 1.65;">@Model.Description</p>
+
+                    <h6 class="riq-label mb-2">Amenities & Facilities</h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var fac in amenities)
+                        {
+                            <span class="riq-tag py-2 px-3" style="font-size: 0.85rem;">@fac.Trim()</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sticky Contact & Quick Inquiry Card -->
+        <div class="col-lg-4">
+            <div class="riq-box sticky-top" style="top: 85px;">
+                <div class="pb-3 mb-3 border-bottom">
+                    <span class="text-secondary small d-block">Monthly Rent</span>
+                    <span class="fw-bold" style="font-size: 1.7rem;">Rs. @Model.Price.ToString("N0")</span>
+                    <span class="text-secondary small"> / bed</span>
+                </div>
+
+                <div class="small mb-3">
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-secondary">Managed By</span>
+                        <span class="fw-semibold">@Model.OwnerName</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-secondary">Vacancy</span>
+                        <span class="fw-semibold">@Model.AvailableBeds Seats Left</span>
+                    </div>
+                </div>
+
+                <a href="@waUrl" target="_blank" class="btn-wa-riq w-100 text-center py-2 mb-4">
+                    Contact Owner on WhatsApp
+                </a>
+
+                <div class="pt-3 border-top">
+                    <h6 class="fw-bold mb-2">Send a Quick Inquiry</h6>
+                    <div class="mb-2">
+                        <input id="inqName" class="riq-input" placeholder="Your Full Name" />
+                    </div>
+                    <div class="mb-2">
+                        <input id="inqPhone" class="riq-input" placeholder="Your Phone / WhatsApp" />
+                    </div>
+                    <div class="mb-2">
+                        <textarea id="inqMsg" rows="2" class="riq-input" placeholder="Ask about room sharing, mess, or visit timing..."></textarea>
+                    </div>
+                    <button type="button" id="btnSendInq" class="btn-dark-riq w-100">Send Inquiry</button>
+                    <div id="inqFeedback" class="small mt-2 text-center"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Related Hostels Section -->
+    @if (related.Any())
+    {
+        <div class="mt-5 pt-4 border-top">
+            <h4 class="fw-bold mb-3">More Hostels You Might Like</h4>
+            <div class="row g-4">
+                @foreach (var r in related)
+                {
+                    <div class="col-md-4">
+                        <div class="riq-card riq-card-clickable">
+                            <a asp-action="Details" asp-route-id="@r.Id">
+                                <img src="@r.ImageUrl" alt="@r.Name" class="riq-card-img" style="height: 170px;" />
+                            </a>
+                            <div class="p-3 d-flex flex-column flex-grow-1">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small text-secondary">@r.Area</span>
+                                    <span class="riq-tag">@r.Gender</span>
+                                </div>
+                                <h6 class="fw-bold mb-2">@r.Name</h6>
+                                <div class="mt-auto d-flex justify-content-between align-items-center">
+                                    <span class="fw-semibold">Rs. @r.Price.ToString("N0")/mo</span>
+                                    <a asp-action="Details" asp-route-id="@r.Id" class="btn-outline-riq py-1 px-2 small">View</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        $("#btnDetailSave").click(function () {
+            var btn = $(this);
+            $.post("/Home/ToggleSaveAjax", { hostelId: btn.data("id") }, function (res) {
+                btn.text(res.saved ? "Saved" : "Save Hostel");
+            }).fail(function (xhr) {
+                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not save this hostel. Please try again.");
+            });
+        });
+
+        $("#btnSendInq").click(function () {
+            var payload = {
+                hostelId: @Model.Id,
+                studentName: $("#inqName").val(),
+                phone: $("#inqPhone").val(),
+                message: $("#inqMsg").val()
+            };
+
+            $.ajax({
+                url: "/Home/SendInquiryAjax",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(payload),
+                success: function (res) {
+                    $("#inqFeedback").removeClass("text-danger").addClass("text-success").text(res.message);
+                    $("#inqName, #inqPhone, #inqMsg").val("");
+                },
+                error: function (xhr) {
+                    $("#inqFeedback").removeClass("text-success").addClass("text-danger").text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not send your inquiry. Please try again.");
+                }
+            });
+        });
+    </script>
+}

@@ -16,11 +16,11 @@
             Find your next hostel room without middlemen.
         </h1>
         <p class="text-secondary mx-auto mb-4" style="max-width: 560px;">
-            Filter hostels by area, rent, and gender. Connect directly with hostel owners on WhatsApp or send an instant inquiry.
+            Search hostels by area, budget, and gender. View full amenities and contact hostel owners directly on WhatsApp.
         </p>
         <div class="d-flex justify-content-center gap-3">
             <a asp-controller="Home" asp-action="FinderHome" class="btn-dark-riq px-4 py-2">Browse Hostels</a>
-            <a asp-controller="Home" asp-action="ListerDashboard" class="btn-outline-riq px-4 py-2">Owner Dashboard</a>
+            <a asp-controller="Account" asp-action="Signup" class="btn-outline-riq px-4 py-2">List Your Hostel</a>
         </div>
     </div>
 
@@ -33,18 +33,23 @@
         @foreach (var h in Model)
         {
             <div class="col-md-4">
-                <div class="riq-card">
-                    <img src="@h.ImageUrl" alt="@h.Name" class="riq-card-img" />
+                <div class="riq-card riq-card-clickable">
+                    <a asp-controller="Home" asp-action="Details" asp-route-id="@h.Id">
+                        <img src="@h.ImageUrl" alt="@h.Name" class="riq-card-img" />
+                    </a>
                     <div class="p-3 d-flex flex-column flex-grow-1">
                         <div class="d-flex justify-content-between mb-1">
-                            <span class="small text-secondary">@h.Area</span>
+                            <span class="small text-secondary">@h.Area, Lahore</span>
                             <span class="riq-tag">@h.Gender</span>
                         </div>
-                        <h5 class="fw-semibold mb-2">@h.Name</h5>
+                        <a asp-controller="Home" asp-action="Details" asp-route-id="@h.Id" class="text-decoration-none text-dark">
+                            <h5 class="fw-semibold mb-1">@h.Name</h5>
+                        </a>
+                        <p class="small text-secondary mb-2">@h.Address</p>
                         <p class="small text-secondary mb-3">@h.Facilities</p>
                         <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
-                            <span class="fw-bold">Rs. @h.Price.ToString("N0")/mo</span>
-                            <a asp-controller="Home" asp-action="FinderHome" class="btn-outline-riq py-1 px-3 small">Explore</a>
+                            <span class="fw-bold">Rs. @h.Price.ToString("N0")<span class="text-secondary fw-normal small">/mo</span></span>
+                            <a asp-controller="Home" asp-action="Details" asp-route-id="@h.Id" class="btn-outline-riq py-1 px-3 small">View Details</a>
                         </div>
                     </div>
                 </div>
