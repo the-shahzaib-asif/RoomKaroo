@@ -23,11 +23,41 @@ namespace RoomIQ.Repositories
             return await conn.QueryAsync<Hostel>("SELECT * FROM Hostels ORDER BY Id DESC");
         }
 
-        public async Task<IEnumerable<Hostel>> FilterAsync(string? area, string? gender, int? maxPrice)
+        public async Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerEmail)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            return await conn.QueryAsync<Hostel>(
+                "SELECT * FROM Hostels WHERE OwnerEmail = @OwnerEmail ORDER BY Id DESC",
+                new { OwnerEmail = ownerEmail });
+        }
+
+        public async Task<Hostel?> GetByIdAsync(int id)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            return await conn.QueryFirstOrDefaultAsync<Hostel>(
+                "SELECT * FROM Hostels WHERE Id = @Id", new { Id = id });
+        }
+
+        public async Task<IEnumerable<Hostel>> GetRelatedAsync(string area, int excludeId)
+        {
+            using var conn = new SqlConnection(_connectionString);
+            var sql = @"SELECT TOP 3 * FROM Hostels
+                        WHERE Id <> @ExcludeId
+                        ORDER BY CASE WHEN Area = @Area THEN 0 ELSE 1 END, Id DESC";
+            return await conn.QueryAsync<Hostel>(sql, new { Area = area, ExcludeId = excludeId });
+        }
+
+        public async Task<IEnumerable<Hostel>> FilterAsync(string? search, string? area, string? gender, int? maxPrice)
         {
             using var conn = new SqlConnection(_connectionString);
             var sql = "SELECT * FROM Hostels WHERE 1=1";
             var parameters = new DynamicParameters();
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                sql += " AND (Name LIKE @Search OR Area LIKE @Search OR Address LIKE @Search OR Facilities LIKE @Search)";
+                parameters.Add("Search", $"%{search.Trim()}%");
+            }
 
             if (!string.IsNullOrEmpty(area) && area != "All")
             {
@@ -54,22 +84,28 @@ namespace RoomIQ.Repositories
         public async Task<int> AddAsync(Hostel hostel)
         {
             if (string.IsNullOrWhiteSpace(hostel.ImageUrl))
-            {
                 hostel.ImageUrl = "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80";
-            }
+
+            if (string.IsNullOrWhiteSpace(hostel.Address))
+                hostel.Address = $"{hostel.Area}, Lahore";
+
+            if (string.IsNullOrWhiteSpace(hostel.Description))
+                hostel.Description = "Student hostel with essential facilities. Contact the owner for current availability.";
 
             using var conn = new SqlConnection(_connectionString);
-            var sql = @"INSERT INTO Hostels (Name, Area, Gender, Price, Facilities, OwnerName, WhatsApp, ImageUrl)
-                        VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @WhatsApp, @ImageUrl);
+            var sql = @"INSERT INTO Hostels (Name, Area, Gender, Price, Facilities, OwnerName, WhatsApp, ImageUrl, Address, Description, AvailableBeds, OwnerEmail)
+                        VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @WhatsApp, @ImageUrl, @Address, @Description, @AvailableBeds, @OwnerEmail);
                         SELECT CAST(SCOPE_IDENTITY() as int);";
 
             return await conn.ExecuteScalarAsync<int>(sql, hostel);
         }
 
-        public async Task<bool> DeleteAsync(int id)
+        public async Task<bool> DeleteAsync(int id, string ownerEmail)
         {
             using var conn = new SqlConnection(_connectionString);
-            var rows = await conn.ExecuteAsync("DELETE FROM Hostels WHERE Id = @Id", new { Id = id });
+            var rows = await conn.ExecuteAsync(
+                "DELETE FROM Hostels WHERE Id = @Id AND OwnerEmail = @OwnerEmail",
+                new { Id = id, OwnerEmail = ownerEmail });
             return rows > 0;
         }
     }

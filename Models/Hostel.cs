@@ -11,5 +11,9 @@
         public string OwnerName { get; set; } = string.Empty;
         public string WhatsApp { get; set; } = string.Empty;
         public string ImageUrl { get; set; } = string.Empty;
+        public string Address { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public int AvailableBeds { get; set; } = 2;
+        public string OwnerEmail { get; set; } = string.Empty;
     }
 }

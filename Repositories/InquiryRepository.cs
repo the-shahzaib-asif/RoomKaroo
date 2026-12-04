@@ -17,14 +17,15 @@ namespace RoomIQ.Repositories
             _connectionString = config.GetConnectionString("DefaultConnection")!;
         }
 
-        public async Task<IEnumerable<Inquiry>> GetAllAsync()
+        public async Task<IEnumerable<Inquiry>> GetByOwnerAsync(string ownerEmail)
         {
             using var conn = new SqlConnection(_connectionString);
             var sql = @"SELECT i.Id, i.HostelId, h.Name AS HostelName, i.StudentName, i.Phone, i.Message, i.CreatedAt
                         FROM Inquiries i
-                        LEFT JOIN Hostels h ON i.HostelId = h.Id
+                        INNER JOIN Hostels h ON i.HostelId = h.Id
+                        WHERE h.OwnerEmail = @OwnerEmail
                         ORDER BY i.Id DESC";
-            return await conn.QueryAsync<Inquiry>(sql);
+            return await conn.QueryAsync<Inquiry>(sql, new { OwnerEmail = ownerEmail });
         }
 
         public async Task<int> AddAsync(Inquiry inquiry)

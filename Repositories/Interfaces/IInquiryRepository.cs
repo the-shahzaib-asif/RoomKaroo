@@ -6,7 +6,7 @@ namespace RoomIQ.Repositories.Interfaces
 {
     public interface IInquiryRepository
     {
-        Task<IEnumerable<Inquiry>> GetAllAsync();
+        Task<IEnumerable<Inquiry>> GetByOwnerAsync(string ownerEmail);
         Task<int> AddAsync(Inquiry inquiry);
     }
 }

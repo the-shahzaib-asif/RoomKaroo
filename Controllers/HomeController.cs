@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using RoomIQ.Models;
 using RoomIQ.Repositories.Interfaces;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -13,105 +16,165 @@ namespace RoomIQ.Controllers
         private readonly IRoommateRepository _roommateRepo;
         private readonly ISavedHostelRepository _savedRepo;
         private readonly IInquiryRepository _inquiryRepo;
+        private readonly UserManager<ApplicationUser> _userManager;
 
         public HomeController(
             IHostelRepository hostelRepo,
             IRoommateRepository roommateRepo,
             ISavedHostelRepository savedRepo,
-            IInquiryRepository inquiryRepo)
+            IInquiryRepository inquiryRepo,
+            UserManager<ApplicationUser> userManager)
         {
             _hostelRepo = hostelRepo;
             _roommateRepo = roommateRepo;
             _savedRepo = savedRepo;
             _inquiryRepo = inquiryRepo;
+            _userManager = userManager;
         }
 
-        // 1. Index Page
+        private string CurrentEmail => User.Identity?.Name ?? string.Empty;
+
+        private async Task<string?> GetCurrentUserRoleAsync()
+        {
+            if (User.Identity?.IsAuthenticated != true) return null;
+            var user = await _userManager.GetUserAsync(User);
+            return user?.UserRole;
+        }
+
+        private async Task<bool> IsRoleAsync(string role) => await GetCurrentUserRoleAsync() == role;
+
         public async Task<IActionResult> Index()
         {
+            if (await IsRoleAsync("Lister"))
+                return RedirectToAction("ListerDashboard");
+
             var hostels = (await _hostelRepo.GetAllAsync()).Take(3).ToList();
             return View(hostels);
         }
 
-        // 2. Finder Home Page
         public async Task<IActionResult> FinderHome()
         {
+            if (await IsRoleAsync("Lister"))
+                return RedirectToAction("ListerDashboard");
+
             var hostels = await _hostelRepo.GetAllAsync();
-            var userEmail = User.Identity?.IsAuthenticated == true ? User.Identity.Name! : "guest@roomiq.pk";
-            ViewBag.SavedIds = (await _savedRepo.GetSavedIdsByUserAsync(userEmail)).ToList();
+            var canSave = await IsRoleAsync("Finder");
+            ViewBag.CanSave = canSave;
+            ViewBag.SavedIds = canSave
+                ? (await _savedRepo.GetSavedIdsByUserAsync(CurrentEmail)).ToList()
+                : new List<int>();
             return View(hostels.ToList());
         }
 
-        // AJAX ($.get): Live Filter Hostels without page reload
-        [HttpGet]
-        public async Task<IActionResult> FilterHostelsAjax(string? area, string? gender, int? maxPrice)
+        public async Task<IActionResult> Details(int id)
         {
-            var hostels = await _hostelRepo.FilterAsync(area, gender, maxPrice);
+            var hostel = await _hostelRepo.GetByIdAsync(id);
+            if (hostel == null) return NotFound();
+
+            var canSave = await IsRoleAsync("Finder");
+            var savedIds = canSave
+                ? (await _savedRepo.GetSavedIdsByUserAsync(CurrentEmail)).ToList()
+                : new List<int>();
+
+            ViewBag.CanSave = canSave;
+            ViewBag.IsSaved = savedIds.Contains(id);
+            ViewBag.RelatedHostels = (await _hostelRepo.GetRelatedAsync(hostel.Area, id)).ToList();
+            return View(hostel);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> FilterHostelsAjax(string? search, string? area, string? gender, int? maxPrice)
+        {
+            var hostels = await _hostelRepo.FilterAsync(search, area, gender, maxPrice);
             return Json(hostels);
         }
 
-        // AJAX ($.post): Save / Unsave Hostel Bookmark
         [HttpPost]
         public async Task<IActionResult> ToggleSaveAjax(int hostelId)
         {
-            var userEmail = User.Identity?.IsAuthenticated == true ? User.Identity.Name! : "guest@roomiq.pk";
-            var isSaved = await _savedRepo.ToggleSaveAsync(userEmail, hostelId);
+            if (!await IsRoleAsync("Finder"))
+                return StatusCode(403, new { message = "Log in with a student account to save hostels." });
+
+            var isSaved = await _savedRepo.ToggleSaveAsync(CurrentEmail, hostelId);
             return Json(new { saved = isSaved });
         }
 
-        // AJAX ($.ajax): Send Quick Inquiry to Hostel Owner
         [HttpPost]
         public async Task<IActionResult> SendInquiryAjax([FromBody] Inquiry inquiry)
         {
             if (string.IsNullOrWhiteSpace(inquiry.StudentName) || string.IsNullOrWhiteSpace(inquiry.Phone))
                 return BadRequest(new { message = "Name and phone are required." });
 
+            if (inquiry.HostelId <= 0)
+                return BadRequest(new { message = "Please choose a hostel to inquire about." });
+
             await _inquiryRepo.AddAsync(inquiry);
             return Json(new { success = true, message = "Inquiry sent to hostel owner." });
         }
 
-        // 3. Lister Dashboard (Protected by ASP.NET Identity)
         [Authorize]
         public async Task<IActionResult> ListerDashboard()
         {
-            ViewBag.Inquiries = (await _inquiryRepo.GetAllAsync()).ToList();
-            var hostels = await _hostelRepo.GetAllAsync();
+            if (!await IsRoleAsync("Lister"))
+                return Forbid();
+
+            ViewBag.Inquiries = (await _inquiryRepo.GetByOwnerAsync(CurrentEmail)).ToList();
+            var hostels = await _hostelRepo.GetByOwnerAsync(CurrentEmail);
             return View(hostels.ToList());
         }
 
-        // AJAX ($.ajax): Add New Hostel dynamically
-        [Authorize]
         [HttpPost]
         public async Task<IActionResult> AddHostelAjax([FromBody] Hostel hostel)
         {
-            var newId = await _hostelRepo.AddAsync(hostel);
-            hostel.Id = newId;
+            if (!await IsRoleAsync("Lister"))
+                return StatusCode(403, new { message = "Only hostel owner accounts can add listings." });
+
+            if (string.IsNullOrWhiteSpace(hostel.Name) || hostel.Price <= 0 || string.IsNullOrWhiteSpace(hostel.WhatsApp))
+                return BadRequest(new { message = "Hostel name, rent and WhatsApp number are required." });
+
+            hostel.OwnerEmail = CurrentEmail;
+            hostel.Id = await _hostelRepo.AddAsync(hostel);
             return Json(new { success = true, data = hostel });
         }
 
-        // AJAX ($.ajax): Delete Hostel dynamically
-        [Authorize]
         [HttpPost]
         public async Task<IActionResult> DeleteHostelAjax(int id)
         {
-            var deleted = await _hostelRepo.DeleteAsync(id);
+            if (!await IsRoleAsync("Lister"))
+                return StatusCode(403, new { message = "Only hostel owner accounts can delete listings." });
+
+            var deleted = await _hostelRepo.DeleteAsync(id, CurrentEmail);
             return Json(new { success = deleted });
         }
 
-        // 4. Roommates Page
+        [Authorize]
         public async Task<IActionResult> Roommates()
         {
+            if (!await IsRoleAsync("Finder"))
+                return Forbid();
+
             var posts = await _roommateRepo.GetAllAsync();
             return View(posts.ToList());
         }
 
-        // AJAX ($.post): Add Roommate Ad without reload
         [HttpPost]
         public async Task<IActionResult> AddRoommateAjax(RoommatePost post)
         {
-            var newId = await _roommateRepo.AddAsync(post);
-            post.Id = newId;
+            if (!await IsRoleAsync("Finder"))
+                return StatusCode(403, new { message = "Log in with a student account to post a roommate ad." });
+
+            if (string.IsNullOrWhiteSpace(post.StudentName) || string.IsNullOrWhiteSpace(post.WhatsApp) || post.Budget <= 0)
+                return BadRequest(new { message = "Name, WhatsApp number and a budget above 0 are required." });
+
+            post.Id = await _roommateRepo.AddAsync(post);
             return Json(new { success = true, data = post });
+        }
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Error(int? statusCode)
+        {
+            var status = statusCode ?? (HttpContext.Response.StatusCode >= 400 ? HttpContext.Response.StatusCode : 500);
+            return View(new ErrorViewModel { StatusCode = status, RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
     }
 }
