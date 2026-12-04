@@ -5,6 +5,8 @@
 
 # dotenv files
 .env
+.env.*
+!.env.example
 
 # User-specific files
 *.rsuser
@@ -272,6 +274,11 @@ ServiceFabricBackup/
 *.mdf
 *.ldf
 *.ndf
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
 
 # Business Intelligence projects
 *.rdl.data
