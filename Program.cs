@@ -20,6 +20,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Password.RequiredLength = 6;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequireUppercase = false;
+    options.Password.RequireLowercase = false;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
@@ -27,6 +28,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
 // 3. Dependency Injection (D.I) for 4 Dapper Repositories
@@ -37,12 +39,16 @@ builder.Services.AddScoped<IInquiryRepository, InquiryRepository>();
 
 var app = builder.Build();
 
+// Creates the Identity schema and the app tables if they are missing
+await DbInitializer.InitializeAsync(app.Services);
+
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Index");
+    app.UseExceptionHandler("/Home/Error");
     app.UseHsts();
 }
 
+app.UseStatusCodePagesWithReExecute("/Home/Error", "?statusCode={0}");
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
