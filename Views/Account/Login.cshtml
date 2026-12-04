@@ -5,7 +5,7 @@
 <div class="container mt-5" style="max-width: 420px;">
     <div class="riq-box p-4">
         <h3 class="fw-bold mb-1">Welcome back</h3>
-        <p class="text-secondary small mb-4">Sign in with your RoomKaroo Identity account.</p>
+        <p class="text-secondary small mb-4">Sign in to manage your RoomKaroo account.</p>
 
         @if (ViewBag.Error != null)
         {
@@ -15,7 +15,7 @@
         <form method="post" asp-controller="Account" asp-action="Login">
             <div class="mb-3">
                 <label class="riq-label">Email Address</label>
-                <input type="email" name="email" class="riq-input" required />
+                <input type="email" name="email" class="riq-input" value="@ViewBag.Email" required />
             </div>
             <div class="mb-4">
                 <label class="riq-label">Password</label>

@@ -5,7 +5,7 @@
 <div class="container mt-5" style="max-width: 440px;">
     <div class="riq-box p-4">
         <h3 class="fw-bold mb-1">Create Account</h3>
-        <p class="text-secondary small mb-4">Customized ASP.NET Identity Registration.</p>
+        <p class="text-secondary small mb-4">Create a free account to find hostels or list your property.</p>
 
         @if (ViewBag.Error != null)
         {
@@ -15,15 +15,15 @@
         <form method="post" asp-controller="Account" asp-action="Signup">
             <div class="mb-3">
                 <label class="riq-label">Full Name</label>
-                <input type="text" name="fullName" class="riq-input" required />
+                <input type="text" name="fullName" class="riq-input" value="@ViewBag.FullName" required />
             </div>
             <div class="mb-3">
                 <label class="riq-label">Email Address</label>
-                <input type="email" name="email" class="riq-input" required />
+                <input type="email" name="email" class="riq-input" value="@ViewBag.Email" required />
             </div>
             <div class="mb-3">
                 <label class="riq-label">WhatsApp Number</label>
-                <input type="text" name="whatsAppNumber" class="riq-input" placeholder="923001234567" required />
+                <input type="text" name="whatsAppNumber" class="riq-input" placeholder="923001234567" value="@ViewBag.WhatsAppNumber" required />
             </div>
             <div class="mb-3">
                 <label class="riq-label">Password (Min 6 chars)</label>
@@ -32,11 +32,11 @@
             <div class="mb-4">
                 <label class="riq-label">Account Role</label>
                 <select name="userRole" class="riq-input">
-                    <option value="Finder">Student (Finder)</option>
-                    <option value="Lister">Hostel Owner (Lister)</option>
+                    <option value="Finder" selected="@(ViewBag.Role == null || ViewBag.Role == "Finder")">Student (Finder)</option>
+                    <option value="Lister" selected="@(ViewBag.Role == "Lister")">Hostel Owner (Lister)</option>
                 </select>
             </div>
-            <button type="submit" class="btn-dark-riq w-100 mb-3">Register</button>
+            <button type="submit" class="btn-dark-riq w-100 mb-3">Create account</button>
             <div class="text-center small text-secondary">
                 Already registered? <a asp-action="Login">Sign In</a>
             </div>
