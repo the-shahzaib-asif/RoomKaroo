@@ -1,5 +1,13 @@
 // Microsoft jQuery Unobtrusive Ajax submits the forms and replaces data-ajax-update targets.
 (() => {
+    // Keep cards legible if an external photo fails, including newly refreshed panels.
+    document.addEventListener("error", event => {
+        if (event.target.matches?.(".listing-media img")) event.target.remove();
+    }, true);
+    for (const image of document.querySelectorAll(".listing-media img")) {
+        if (image.complete && !image.naturalWidth) image.remove();
+    }
+
     const filters = document.getElementById("filters");
     const panel = document.getElementById("refreshPanel");
     const feedback = document.getElementById("feedback");

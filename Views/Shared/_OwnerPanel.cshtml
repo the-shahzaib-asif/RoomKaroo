@@ -9,15 +9,18 @@
     @foreach (var h in Model)
     {
         <article class="listing-row">
-            <div>
-                <a class="fw-semibold text-dark" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
-                <div class="small text-secondary">@h.Area · @h.Gender · @(h.AvailableBeds == 0 ? "Full" : $"{h.AvailableBeds} bed{(h.AvailableBeds == 1 ? "" : "s")} available")</div>
+            <div class="listing-summary">
+                <div class="listing-thumbnail"><partial name="_ListingMedia" model="h" /></div>
+                <div>
+                    <a class="fw-semibold text-dark" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
+                    <div class="small text-secondary">@h.Area · @h.Gender · @(h.AvailableBeds == 0 ? "Full" : $"{h.AvailableBeds} bed{(h.AvailableBeds == 1 ? "" : "s")} available")</div>
+                </div>
             </div>
             <span class="fw-semibold small">Rs. @h.Price.ToString("N0")/mo</span>
             <form method="post" asp-action="DeleteHostelAjax"
                   data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
                   data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
-                  data-confirm="Remove @h.Name?" data-danger="yes" data-accept="Remove listing"
+                  data-confirm="Remove @h.Name?" data-accept="Remove listing"
                   data-description="The hostel will disappear from search and saved lists. Existing conversations will stay available as read-only.">
                 <input type="hidden" name="id" value="@h.Id" />
                 <button type="submit" class="btn-outline-riq delete-button" data-id="@h.Id">Remove</button>

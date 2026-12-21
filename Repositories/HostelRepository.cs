@@ -82,9 +82,6 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
 
     public async Task<int> AddAsync(Hostel hostel)
     {
-        if (string.IsNullOrWhiteSpace(hostel.ImageUrl))
-            hostel.ImageUrl = "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80";
-
         if (string.IsNullOrWhiteSpace(hostel.Address))
             hostel.Address = $"{hostel.Area}, Lahore";
 
