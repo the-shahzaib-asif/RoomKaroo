@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using RoomIQ.Data;
+using RoomIQ.Hubs;
 using RoomIQ.Models;
 using RoomIQ.Repositories;
 using RoomIQ.Repositories.Interfaces;
@@ -8,6 +9,8 @@ using RoomIQ.Repositories.Interfaces;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSignalR();
+builder.Services.AddScoped<RoomUpdates>();
 
 // 1. Database Context for Customized Identity
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -62,6 +65,8 @@ app.UseRouting();
 
 app.UseAuthentication(); // Identity Authentication
 app.UseAuthorization();
+
+app.MapHub<RoomHub>("/hubs/room", options => options.CloseOnAuthenticationExpiration = true);
 
 app.MapControllerRoute(
     name: "default",
