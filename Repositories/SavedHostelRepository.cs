@@ -1,48 +1,43 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
 using RoomIQ.Repositories.Interfaces;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
-namespace RoomIQ.Repositories
+namespace RoomIQ.Repositories;
+
+public class SavedHostelRepository(IConfiguration config) : ISavedHostelRepository
 {
-    public class SavedHostelRepository : ISavedHostelRepository
+    private readonly string connection = config.GetConnectionString("DefaultConnection")!;
+
+    public async Task<IEnumerable<int>> GetSavedIdsByUserAsync(string userId)
     {
-        private readonly string _connectionString;
+        using var conn = new SqlConnection(connection);
+        return await conn.QueryAsync<int>("""
+            SELECT DISTINCT s.HostelId FROM SavedHostels s JOIN Hostels h ON h.Id=s.HostelId
+            WHERE s.UserId=@userId
+            """, new { userId });
+    }
 
-        public SavedHostelRepository(IConfiguration config)
-        {
-            _connectionString = config.GetConnectionString("DefaultConnection")!;
-        }
-
-        public async Task<IEnumerable<int>> GetSavedIdsByUserAsync(string userEmail)
-        {
-            using var conn = new SqlConnection(_connectionString);
-            return await conn.QueryAsync<int>(
-                "SELECT HostelId FROM SavedHostels WHERE UserEmail = @UserEmail",
-                new { UserEmail = userEmail });
-        }
-
-        public async Task<bool> ToggleSaveAsync(string userEmail, int hostelId)
-        {
-            using var conn = new SqlConnection(_connectionString);
-            var exists = await conn.ExecuteScalarAsync<int>(
-                "SELECT COUNT(1) FROM SavedHostels WHERE UserEmail = @UserEmail AND HostelId = @HostelId",
-                new { UserEmail = userEmail, HostelId = hostelId });
-
-            if (exists > 0)
-            {
-                await conn.ExecuteAsync(
-                    "DELETE FROM SavedHostels WHERE UserEmail = @UserEmail AND HostelId = @HostelId",
-                    new { UserEmail = userEmail, HostelId = hostelId });
-                return false; // Unsaved
-            }
-
-            await conn.ExecuteAsync(
-                "INSERT INTO SavedHostels (UserEmail, HostelId) VALUES (@UserEmail, @HostelId)",
-                new { UserEmail = userEmail, HostelId = hostelId });
-            return true; // Saved
-        }
+    public async Task<bool?> ToggleSaveAsync(string userId, string email, int hostelId)
+    {
+        using var conn = new SqlConnection(connection);
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        var saved = await conn.ExecuteScalarAsync<bool?>("""
+            IF NOT EXISTS (SELECT 1 FROM Hostels WITH (HOLDLOCK) WHERE Id=@hostelId)
+                SELECT CAST(NULL AS bit);
+            ELSE IF EXISTS (SELECT 1 FROM SavedHostels WITH (UPDLOCK,HOLDLOCK)
+                            WHERE UserId=@userId AND HostelId=@hostelId)
+            BEGIN
+                DELETE FROM SavedHostels WHERE UserId=@userId AND HostelId=@hostelId;
+                SELECT CAST(0 AS bit);
+            END
+            ELSE
+            BEGIN
+                INSERT INTO SavedHostels (UserId,UserEmail,HostelId,SavedAt) VALUES (@userId,@email,@hostelId,GETDATE());
+                SELECT CAST(1 AS bit);
+            END
+            """, new { userId, email, hostelId }, tx);
+        await tx.CommitAsync();
+        return saved;
     }
 }

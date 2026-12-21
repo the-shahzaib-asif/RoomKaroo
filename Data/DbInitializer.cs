@@ -18,7 +18,6 @@ CREATE TABLE dbo.Hostels (
     Price int NOT NULL,
     Facilities nvarchar(300) NOT NULL,
     OwnerName nvarchar(100) NOT NULL,
-    WhatsApp nvarchar(30) NOT NULL,
     ImageUrl nvarchar(500) NOT NULL,
     Address nvarchar(250) NOT NULL,
     Description nvarchar(600) NOT NULL,
@@ -36,7 +35,6 @@ CREATE TABLE dbo.Inquiries (
     Id int IDENTITY(1,1) PRIMARY KEY,
     HostelId int NOT NULL,
     StudentName nvarchar(100) NOT NULL,
-    Phone nvarchar(30) NOT NULL,
     Message nvarchar(500) NOT NULL,
     CreatedAt datetime NOT NULL CONSTRAINT DF_Inquiries_CreatedAt DEFAULT GETDATE()
 );
@@ -49,8 +47,7 @@ CREATE TABLE dbo.Roommates (
     Area nvarchar(100) NOT NULL,
     Gender nvarchar(20) NOT NULL,
     Budget int NOT NULL,
-    Preferences nvarchar(400) NOT NULL,
-    WhatsApp nvarchar(30) NOT NULL
+    Preferences nvarchar(400) NOT NULL
 );
 
 IF OBJECT_ID(N'dbo.SavedHostels', N'U') IS NULL
@@ -60,6 +57,31 @@ CREATE TABLE dbo.SavedHostels (
     HostelId int NOT NULL,
     SavedAt datetime NOT NULL CONSTRAINT DF_SavedHostels_SavedAt DEFAULT GETDATE()
 );
+-- Keep existing data and make obsolete contact fields optional on older databases.
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Hostels') AND name = 'WhatsApp' AND is_nullable = 0)
+    ALTER TABLE dbo.Hostels ALTER COLUMN WhatsApp nvarchar(30) NULL;
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Roommates') AND name = 'WhatsApp' AND is_nullable = 0)
+    ALTER TABLE dbo.Roommates ALTER COLUMN WhatsApp nvarchar(30) NULL;
+IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('dbo.Inquiries') AND name = 'Phone' AND is_nullable = 0)
+    ALTER TABLE dbo.Inquiries ALTER COLUMN Phone nvarchar(30) NULL;
+
+-- Bind old listings and saves once. Never guess who wrote an inquiry or ad from a phone number.
+IF COL_LENGTH('dbo.Hostels', 'OwnerId') IS NULL
+BEGIN
+    ALTER TABLE dbo.Hostels ADD OwnerId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
+    EXEC(N'UPDATE h SET OwnerId=u.Id FROM Hostels h JOIN AspNetUsers u ON u.NormalizedEmail=UPPER(h.OwnerEmail)
+           WHERE u.UserRole=N''Lister'' AND h.OwnerEmail<>N''''');
+END;
+IF COL_LENGTH('dbo.SavedHostels', 'UserId') IS NULL
+BEGIN
+    ALTER TABLE dbo.SavedHostels ADD UserId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
+    EXEC(N'UPDATE s SET UserId=u.Id FROM SavedHostels s JOIN AspNetUsers u ON u.NormalizedEmail=UPPER(s.UserEmail)
+           WHERE u.UserRole=N''Finder'' AND s.UserEmail<>N''''');
+END;
+IF COL_LENGTH('dbo.Inquiries', 'StudentId') IS NULL
+    ALTER TABLE dbo.Inquiries ADD StudentId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
+IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
+    ALTER TABLE dbo.Roommates ADD StudentId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
 ";
 
         public static async Task InitializeAsync(IServiceProvider services)
@@ -85,14 +107,25 @@ CREATE TABLE dbo.SavedHostels (
             }
 
             using var conn = new SqlConnection(db.Database.GetConnectionString());
-            await conn.ExecuteAsync(Schema);
+            await conn.OpenAsync();
+            await using var tx = await conn.BeginTransactionAsync();
+            await conn.ExecuteAsync(Schema, transaction: tx);
+            await conn.ExecuteAsync("""
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.SavedHostels') AND name='IX_SavedHostels_User')
+                    CREATE INDEX IX_SavedHostels_User ON dbo.SavedHostels(UserId,HostelId);
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.Inquiries') AND name='IX_Inquiries_Student')
+                    CREATE INDEX IX_Inquiries_Student ON dbo.Inquiries(StudentId,HostelId);
+                IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.Hostels') AND name='IX_Hostels_Owner')
+                    CREATE INDEX IX_Hostels_Owner ON dbo.Hostels(OwnerId);
+                """, transaction: tx);
             // Only migrate users who have no role assignment. Identity is authoritative afterwards.
             await conn.ExecuteAsync("""
                 INSERT INTO AspNetUserRoles (UserId, RoleId)
                 SELECT u.Id, r.Id FROM AspNetUsers u
                 JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
                 WHERE NOT EXISTS (SELECT 1 FROM AspNetUserRoles ur WHERE ur.UserId = u.Id)
-                """);
+                """, transaction: tx);
+            await tx.CommitAsync();
         }
 
         private static void EnsureSuccess(IdentityResult result)

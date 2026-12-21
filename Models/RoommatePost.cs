@@ -1,4 +1,4 @@
-﻿namespace RoomIQ.Models
+namespace RoomIQ.Models
 {
     public class RoommatePost
     {
@@ -9,6 +9,6 @@
         public string Gender { get; set; } = string.Empty;
         public int Budget { get; set; }
         public string Preferences { get; set; } = string.Empty;
-        public string WhatsApp { get; set; } = string.Empty;
+        public string? StudentId { get; set; }
     }
 }

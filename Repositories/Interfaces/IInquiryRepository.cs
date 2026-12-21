@@ -1,13 +1,10 @@
-﻿using RoomIQ.Models;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using RoomIQ.Models;
 
-namespace RoomIQ.Repositories.Interfaces
+namespace RoomIQ.Repositories.Interfaces;
+
+public interface IInquiryRepository
 {
-    public interface IInquiryRepository
-    {
-        Task<IEnumerable<Inquiry>> GetByOwnerAsync(string ownerEmail);
-        Task<IEnumerable<Inquiry>> GetByPhoneAsync(string phone);
-        Task<int> AddAsync(Inquiry inquiry);
-    }
+    Task<IEnumerable<Inquiry>> GetByOwnerAsync(string ownerId);
+    Task<IEnumerable<Inquiry>> GetByStudentAsync(string studentId);
+    Task<string?> AddAsync(Inquiry inquiry);
 }

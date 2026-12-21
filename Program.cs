@@ -8,7 +8,8 @@ using RoomIQ.Repositories.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddSignalR();
 builder.Services.AddScoped<RoomUpdates>();
 
@@ -35,6 +36,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.Name = "RoomKaroo.Identity.v2";
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
+    options.Events.OnRedirectToLogin = context => RedirectOrStatus(context, 401);
+    options.Events.OnRedirectToAccessDenied = context => RedirectOrStatus(context, 403);
 });
 
 builder.Services.AddAuthorization(options =>
@@ -73,3 +76,17 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+static Task RedirectOrStatus(Microsoft.AspNetCore.Authentication.RedirectContext<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions> context, int status)
+{
+    if (context.Request.Path.Value?.EndsWith("Ajax", StringComparison.OrdinalIgnoreCase) == true ||
+        context.Request.Headers.XRequestedWith == "XMLHttpRequest")
+    {
+        context.Response.StatusCode = status;
+        return context.Response.WriteAsJsonAsync(new { message = status == 401
+            ? "Please sign in again." : "Your account cannot perform this action." });
+    }
+
+    context.Response.Redirect(context.RedirectUri);
+    return Task.CompletedTask;
+}

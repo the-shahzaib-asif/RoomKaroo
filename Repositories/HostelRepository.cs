@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using RoomIQ.Models;
@@ -23,12 +23,12 @@ namespace RoomIQ.Repositories
             return await conn.QueryAsync<Hostel>("SELECT * FROM Hostels ORDER BY Id DESC");
         }
 
-        public async Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerEmail)
+        public async Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerId)
         {
             using var conn = new SqlConnection(_connectionString);
             return await conn.QueryAsync<Hostel>(
-                "SELECT * FROM Hostels WHERE OwnerEmail = @OwnerEmail ORDER BY Id DESC",
-                new { OwnerEmail = ownerEmail });
+                "SELECT * FROM Hostels WHERE OwnerId = @OwnerId ORDER BY Id DESC",
+                new { OwnerId = ownerId });
         }
 
         public async Task<Hostel?> GetByIdAsync(int id)
@@ -55,7 +55,7 @@ namespace RoomIQ.Repositories
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                sql += " AND (Name LIKE @Search OR Area LIKE @Search OR Address LIKE @Search OR Facilities LIKE @Search)";
+                sql += " AND (Name LIKE @Search OR Area LIKE @Search OR Address LIKE @Search OR Facilities LIKE @Search OR Description LIKE @Search)";
                 parameters.Add("Search", $"%{search.Trim()}%");
             }
 
@@ -93,20 +93,31 @@ namespace RoomIQ.Repositories
                 hostel.Description = "Student hostel with essential facilities. Contact the owner for current availability.";
 
             using var conn = new SqlConnection(_connectionString);
-            var sql = @"INSERT INTO Hostels (Name, Area, Gender, Price, Facilities, OwnerName, WhatsApp, ImageUrl, Address, Description, AvailableBeds, OwnerEmail)
-                        VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @WhatsApp, @ImageUrl, @Address, @Description, @AvailableBeds, @OwnerEmail);
+            var sql = @"INSERT INTO Hostels (Name, Area, Gender, Price, Facilities, OwnerName, OwnerId, ImageUrl, Address, Description, AvailableBeds, OwnerEmail)
+                        VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @OwnerId, @ImageUrl, @Address, @Description, @AvailableBeds, @OwnerEmail);
                         SELECT CAST(SCOPE_IDENTITY() as int);";
 
             return await conn.ExecuteScalarAsync<int>(sql, hostel);
         }
 
-        public async Task<bool> DeleteAsync(int id, string ownerEmail)
+        public async Task<bool> DeleteAsync(int id, string ownerId)
         {
             using var conn = new SqlConnection(_connectionString);
-            var rows = await conn.ExecuteAsync(
-                "DELETE FROM Hostels WHERE Id = @Id AND OwnerEmail = @OwnerEmail",
-                new { Id = id, OwnerEmail = ownerEmail });
-            return rows > 0;
+            await conn.OpenAsync();
+            await using var tx = await conn.BeginTransactionAsync();
+            var args = new { Id = id, OwnerId = ownerId };
+            var deleted = await conn.ExecuteScalarAsync<int>("""
+                IF EXISTS (SELECT 1 FROM Hostels WITH (XLOCK,HOLDLOCK) WHERE Id=@Id AND OwnerId=@OwnerId)
+                BEGIN
+                    DELETE FROM SavedHostels WHERE HostelId=@Id;
+                    DELETE FROM Inquiries WHERE HostelId=@Id;
+                    DELETE FROM Hostels WHERE Id=@Id AND OwnerId=@OwnerId;
+                    SELECT 1;
+                END
+                ELSE SELECT 0;
+                """, args, tx);
+            await tx.CommitAsync();
+            return deleted == 1;
         }
     }
 }
