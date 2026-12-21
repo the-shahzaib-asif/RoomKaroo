@@ -96,7 +96,6 @@
     connection.on("MessagesRead", (id, through) => {
         sync();
         Room.readReceipt?.(id, through);
-        if (document.getElementById("ownerPanel")) refresh("InquiriesChanged");
     });
 
     function state(online) {

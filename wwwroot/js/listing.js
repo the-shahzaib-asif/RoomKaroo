@@ -30,6 +30,10 @@
             preview.append(tile);
         });
         photos.files = files.files;
+        const change = document.getElementById("photoChange");
+        if (change) change.textContent = selected.length
+            ? "Saving will replace all current photos with the selection below."
+            : "Keep these photos or replace the whole gallery.";
     }
 
     photos.onchange = () => {
@@ -64,9 +68,9 @@
         result.hidden = false;
         result.focus();
     });
-    document.getElementById("anotherHostel").onclick = () => {
+    document.getElementById("anotherHostel")?.addEventListener("click", () => {
         result.hidden = true;
         form.hidden = false;
         form.elements.Name.focus();
-    };
+    });
 })();

@@ -112,17 +112,44 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var id = await conn.ExecuteScalarAsync<int>(sql, hostel, tx);
-        for (int position = 0; position < photos.Count; position++)
-        {
-            await conn.ExecuteAsync("""
-                INSERT INTO HostelPhotos (HostelId,Position,Content) VALUES (@id,@position,@data)
-                """, new { id, position, data = photos[position] }, tx);
-        }
+        await InsertPhotosAsync(conn, tx, id, photos);
         await conn.ExecuteAsync("""
             INSERT INTO Notifications(UserId,Title,IsRead) VALUES (@OwnerId, N'Hostel listed successfully · ' + @Name,1)
             """, hostel, tx);
         await tx.CommitAsync();
         return id;
+    }
+
+    private static Task InsertPhotosAsync(System.Data.IDbConnection conn, System.Data.IDbTransaction tx,
+        int id, IReadOnlyList<byte[]> photos) =>
+        conn.ExecuteAsync("INSERT INTO HostelPhotos (HostelId,Position,Content) VALUES (@id,@position,@data)",
+            photos.Select((data, position) => new { id, position, data }), tx);
+
+    public async Task<bool> UpdateAsync(Hostel hostel, IReadOnlyList<byte[]> photos)
+    {
+        using var conn = connections.Create();
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        var changed = await conn.ExecuteAsync("""
+            UPDATE Hostels SET Name=@Name, Area=@Area, Gender=@Gender, Price=@Price,
+                Facilities=@Facilities, Address=@Address, Description=@Description, AvailableBeds=@AvailableBeds,
+                ImageUrl=CASE WHEN @replacePhotos=1 THEN N'' ELSE ImageUrl END
+            WHERE Id=@Id AND OwnerId=@OwnerId AND IsArchived=0
+            """, new {
+                hostel.Id, hostel.OwnerId, hostel.Name, hostel.Area, hostel.Gender, hostel.Price,
+                hostel.Facilities, hostel.Address, hostel.Description, hostel.AvailableBeds,
+                replacePhotos = photos.Count > 0
+            }, tx);
+        if (changed != 1) return false;
+
+        // Preserve the gallery on a details-only edit. A replacement commits with the listing.
+        if (photos.Count > 0)
+        {
+            await conn.ExecuteAsync("DELETE FROM HostelPhotos WHERE HostelId=@Id", new { hostel.Id }, tx);
+            await InsertPhotosAsync(conn, tx, hostel.Id, photos);
+        }
+        await tx.CommitAsync();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(int id, string ownerId)

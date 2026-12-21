@@ -114,7 +114,6 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [Authorize(Roles = "Lister")]
     public async Task<IActionResult> ListerDashboard()
     {
-        ViewBag.Inquiries = await inquiries.GetThreadsAsync(UserId, owner: true);
         var listings = (await hostels.GetByOwnerAsync(UserId)).ToList();
         return IsAjax ? PartialView("_OwnerPanel", listings) : View(listings);
     }
@@ -129,9 +128,24 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return View();
     }
 
+    [HttpGet, Authorize(Roles = "Lister", Policy = "PublishHostel")]
+    public async Task<IActionResult> EditHostel(int id)
+    {
+        var hostel = await hostels.GetByIdAsync(id);
+        if (hostel == null || hostel.OwnerId != UserId) return NotFound();
+        ViewBag.Areas = await hostels.GetAreasAsync();
+        return View("ListHostel", hostel);
+    }
+
     [HttpPost, RequestSizeLimit(27_000_000)]
     [Authorize(Roles = "Lister", Policy = "PublishHostel")]
-    public async Task<IActionResult> AddHostelAjax([FromForm] ListingInput? input)
+    public Task<IActionResult> AddHostelAjax([FromForm] ListingInput? input) => SaveListingAsync(input, null);
+
+    [HttpPost, RequestSizeLimit(27_000_000)]
+    [Authorize(Roles = "Lister", Policy = "PublishHostel")]
+    public Task<IActionResult> EditHostelAjax(int id, [FromForm] ListingInput? input) => SaveListingAsync(input, id);
+
+    private async Task<IActionResult> SaveListingAsync(ListingInput? input, int? listingId)
     {
         if (input == null || !ModelState.IsValid || input.Gender is not ("Boys" or "Girls"))
             return BadRequest(new { message = "Enter a hostel name, area, rent and at least one available bed." });
@@ -140,7 +154,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         if (area.Equals("All", StringComparison.OrdinalIgnoreCase) || !area.Any(char.IsLetter))
             return BadRequest(new { message = "Enter the name of an area in Lahore." });
         var facilities = string.Join(", ", input.Amenities.Concat((input.Facilities ?? "").Split(','))
-            .Select(x => x.Trim()).Where(x => x.Length != 0).Distinct(StringComparer.OrdinalIgnoreCase));
+            .Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase));
         if (facilities.Length is 0 or > 300)
             return BadRequest(new { message = "Select or enter amenities, up to 300 characters in total." });
 
@@ -157,15 +171,25 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
 
         var owner = await users.GetUserAsync(User);
         if (owner?.Email == null) return Unauthorized();
-        var id = await hostels.AddAsync(new Hostel
+        var listing = new Hostel
         {
-            OwnerId = owner.Id, OwnerEmail = owner.Email, OwnerName = owner.FullName,
+            Id = listingId ?? 0, OwnerId = owner.Id, OwnerEmail = owner.Email, OwnerName = owner.FullName,
             Name = input.Name.Trim(), Area = area, Gender = input.Gender,
             Price = input.Price, Facilities = facilities, AvailableBeds = input.AvailableBeds,
             Address = input.Address?.Trim() ?? "", Description = input.Description?.Trim() ?? ""
-        }, photos);
-        await Task.WhenAll(updates.ListingsAsync(), updates.ActivityAsync(owner.Id));
-        return Json(new { success = true, id, url = Url.Action(nameof(Details), new { id }) });
+        };
+        if (listingId.HasValue)
+        {
+            if (!await hostels.UpdateAsync(listing, photos))
+                return NotFound(new { message = "Listing unavailable." });
+            await updates.ListingsAsync();
+        }
+        else
+        {
+            listing.Id = await hostels.AddAsync(listing, photos);
+            await Task.WhenAll(updates.ListingsAsync(), updates.ActivityAsync(owner.Id));
+        }
+        return Json(new { success = true, id = listing.Id, url = Url.Action(nameof(Details), new { id = listing.Id }) });
     }
 
     [HttpPost]

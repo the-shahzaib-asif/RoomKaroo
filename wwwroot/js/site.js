@@ -81,6 +81,7 @@
             if (controller.signal.aborted) return;
             Room.capture?.();
             target.innerHTML = html;
+            target.dispatchEvent(new Event("panel:updated"));
             if (filters) {
                 const count = target.querySelectorAll(".riq-card").length;
                 document.getElementById("resultCount").textContent = count + (count === 1 ? " hostel found" : " hostels found");

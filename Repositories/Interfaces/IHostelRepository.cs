@@ -15,6 +15,7 @@ namespace RoomIQ.Repositories.Interfaces
         Task<IEnumerable<string>> GetAreasAsync();
         Task<byte[]?> GetPhotoAsync(int id, int position);
         Task<int> AddAsync(Hostel hostel, IReadOnlyList<byte[]> photos);
+        Task<bool> UpdateAsync(Hostel hostel, IReadOnlyList<byte[]> photos);
         Task<bool> DeleteAsync(int id, string ownerId);
     }
 }

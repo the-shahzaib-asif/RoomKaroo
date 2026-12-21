@@ -1,53 +1,63 @@
 @model List<Hostel>
-@{
-    var inquiries = ViewBag.Inquiries as List<Inquiry> ?? new List<Inquiry>();
-}
 
-<div class="owner-stats riq-box">
-    <div><span>Active listings</span><strong>@Model.Count</strong></div>
-    <div><span>Available beds</span><strong>@Model.Sum(h => (long)h.AvailableBeds)</strong></div>
-    <div><span>Conversations</span><strong>@inquiries.Count</strong></div>
-</div>
-<div class="owner-columns">
-<section class="riq-box">
-    <h2 class="h5 fw-bold">Your hostels</h2>
-    @if (!Model.Any()) { <p class="text-secondary mt-3 mb-0">No active listings. Select “List a hostel” to publish your first one.</p> }
-    @foreach (var h in Model)
-    {
-        <article class="listing-row">
-            <div class="listing-summary">
-                <div class="listing-thumbnail"><partial name="_ListingMedia" model="h" /></div>
-                <div>
-                    <a class="fw-semibold text-dark" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
-                    <div class="small text-secondary">@h.Area · @h.Gender · @(h.AvailableBeds == 0 ? "Full" : $"{h.AvailableBeds} bed{(h.AvailableBeds == 1 ? "" : "s")} available")</div>
-                </div>
-            </div>
-            <span class="fw-semibold small">Rs. @h.Price.ToString("N0")/mo</span>
-            <form method="post" asp-action="DeleteHostelAjax"
-                  data-operation="removed"
-                  data-confirm="Remove @h.Name?" data-accept="Remove listing"
-                  data-description="The hostel will disappear from search and saved lists. Existing conversations will stay available as read-only.">
-                <input type="hidden" name="id" value="@h.Id" />
-                <button type="submit" class="btn-outline-riq delete-button" data-id="@h.Id">Remove</button>
-            </form>
-        </article>
-    }
-</section>
-<section class="riq-box">
-    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-        <h2 class="h5 fw-bold mb-0">Recent messages</h2>
-        <a asp-action="Messages" class="small">View all →</a>
+@if (Model.Count == 0)
+{
+    <div class="owner-empty">
+        <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 21h18M5 21V5l10-2v18m0-13 4 1v12M9 8h2m-2 4h2m-2 9v-5h2v5" />
+        </svg>
+        <h2>No listings yet</h2>
+        <p>Publish your first hostel so students can find it.</p>
+        <a asp-action="ListHostel" class="btn-dark-riq">List a hostel</a>
     </div>
-    @if (!inquiries.Any()) { <p class="text-secondary small mb-0 mt-3">No student inquiries yet.</p> }
-    @foreach (var item in inquiries.Take(4))
-    {
-        <a asp-action="Messages" asp-route-id="@item.Id" class="inquiry-preview">
-            <small class="text-secondary d-block mb-1">@item.CreatedAt.ToString("dd MMM · h:mm tt")</small>
-            @if (item.Unread > 0) { <span class="red-count float-end">@item.Unread</span> }
-            <strong>@item.StudentName</strong>
-            <span class="small d-block text-truncate">@item.HostelName</span>
-            <span class="text-truncate d-block text-secondary">@(item.Mine ? "You: " : "")@item.Message</span>
+}
+@foreach (var h in Model)
+{
+    <article class="listing-row" aria-labelledby="listing-@h.Id" data-search="@h.Name @h.Area">
+        <a asp-action="Details" asp-route-id="@h.Id" class="owner-cover" aria-label="View @h.Name" tabindex="-1">
+            <partial name="_ListingMedia" model="h" />
         </a>
-    }
-</section>
-</div>
+        <div class="listing-info">
+            <h2 id="listing-@h.Id"><a asp-action="Details" asp-route-id="@h.Id">@h.Name</a></h2>
+            <div class="listing-location">
+                <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
+                    <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+                </svg>
+                <span>@h.Area, Lahore</span>
+            </div>
+        </div>
+        <div class="owner-rent"><strong>Rs. @h.Price.ToString("N0")</strong> <span>/ month</span></div>
+        <a class="edit-listing btn-outline-riq" asp-action="EditHostel" asp-route-id="@h.Id" aria-label="Edit @h.Name">
+            <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="m16 4 1-1a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5L16 4Zm-2 2 4 4" />
+            </svg>
+            Edit
+        </a>
+        <details class="listing-menu" name="listing-actions">
+            <summary aria-label="More actions for @h.Name" title="More actions">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/>
+                </svg>
+            </summary>
+            <div class="listing-options">
+                <a asp-action="Details" asp-route-id="@h.Id">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3" />
+                    </svg>
+                    View listing
+                </a>
+                <form method="post" asp-action="DeleteHostelAjax" data-operation="removed"
+                      data-confirm="Remove @h.Name?" data-accept="Remove listing"
+                      data-description="Students will no longer see this hostel in search or saved listings. Existing messages will stay available to read.">
+                    <input type="hidden" name="id" value="@h.Id" />
+                    <button type="submit" class="delete-button" data-id="@h.Id">
+                        <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 6h18m-12 0V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                        </svg>
+                        Remove listing
+                    </button>
+                </form>
+            </div>
+        </details>
+    </article>
+}

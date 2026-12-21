@@ -2,19 +2,42 @@
 @{
     ViewData["Title"] = "My listings";
 }
-<div class="container">
-    <div class="page-heading">
-        <div>
-            <h1>My listings</h1>
-            <p>Manage your hostels and reply to student inquiries.</p>
+<div class="container owner-page">
+    <header class="owner-heading">
+        <h1>My listings</h1>
+        <div class="owner-tools" id="ownerTools" hidden="@(!Model.Any())">
+            <label class="owner-search">
+                <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.8" /><path d="m16 16 5 5" />
+                </svg>
+                <input type="search" id="ownerSearch" aria-label="Search your listings by name or area"
+                       placeholder="Search by name or area" maxlength="150" aria-controls="ownerPanel" />
+            </label>
+            <div class="view-switch" role="group" aria-label="Listing view">
+                <button type="button" data-mode="grid" aria-label="Grid view" title="Grid view" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                </button>
+                <button type="button" data-mode="list" aria-label="List view" title="List view" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
+                        <path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1" />
+                    </svg>
+                </button>
+            </div>
         </div>
-        <a asp-action="ListHostel" class="btn-dark-riq">
-            <svg class="line-icon me-2" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
-            List a hostel
-        </a>
-    </div>
-    <div id="ownerPanel" data-refresh="ListingsChanged InquiriesChanged">
+    </header>
+    <div id="ownerPanel" data-refresh="ListingsChanged">
         <partial name="_OwnerPanel" model="Model" />
     </div>
+    <div id="ownerNoResults" class="owner-empty" hidden>
+        <h2>No matching listings</h2>
+        <button type="button" class="btn-outline-riq" id="clearOwnerSearch">Clear search</button>
+    </div>
+    <p class="visually-hidden" id="ownerResultCount" role="status"></p>
     <partial name="_LivePanel" model="@("ownerPanel")" />
 </div>
+@section Scripts {
+    <script src="~/js/owner.js" asp-append-version="true"></script>
+}
