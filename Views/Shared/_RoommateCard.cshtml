@@ -1,0 +1,15 @@
+@model RoomIQ.Models.RoommatePost
+<div class="riq-box">
+    <div class="d-flex justify-content-between mb-1">
+        <div>
+            <h5 class="fw-bold mb-0">@Model.StudentName</h5>
+            <span class="small text-secondary">@Model.University • @Model.Area</span>
+        </div>
+        <span class="riq-tag align-self-start">@Model.Gender</span>
+    </div>
+    <p class="small my-2">@Model.Preferences</p>
+    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+        <span class="small fw-semibold">Budget: Rs. @Model.Budget.ToString("N0")/mo</span>
+        <a href="https://wa.me/@Model.WhatsApp" target="_blank" class="btn-wa-riq py-1 px-3">WhatsApp</a>
+    </div>
+</div>

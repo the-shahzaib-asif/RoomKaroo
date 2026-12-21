@@ -50,42 +50,7 @@
         }
         @foreach (var item in Model)
         {
-            bool isSaved = savedIds.Contains(item.Id);
-            <div class="col-md-4">
-                <div class="riq-card riq-card-clickable">
-                    <a asp-action="Details" asp-route-id="@item.Id">
-                        <img src="@item.ImageUrl" alt="@item.Name" class="riq-card-img" />
-                    </a>
-                    <div class="p-3 d-flex flex-column flex-grow-1">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
-                            <span class="small text-secondary fw-medium">@item.Area, Lahore</span>
-                            <div class="d-flex gap-1">
-                                <span class="riq-tag">@item.Gender</span>
-                                @if (canSave)
-                                {
-                                    <button type="button" class="btn-outline-riq py-0 px-2 small btn-save" data-id="@item.Id">
-                                        @(isSaved ? "Saved" : "Save")
-                                    </button>
-                                }
-                            </div>
-                        </div>
-
-                        <a asp-action="Details" asp-route-id="@item.Id" class="text-decoration-none text-dark">
-                            <h5 class="fw-bold mb-1">@item.Name</h5>
-                        </a>
-                        <p class="small text-secondary mb-2">@item.Address</p>
-                        <p class="small text-secondary mb-3">@item.Facilities</p>
-
-                        <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
-                            <div>
-                                <span class="fw-bold">Rs. @item.Price.ToString("N0")</span>
-                                <span class="text-secondary small">/mo</span>
-                            </div>
-                            <a asp-action="Details" asp-route-id="@item.Id" class="btn-dark-riq py-1 px-3 small">View Details</a>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <partial name="_HostelCard" model="item" />
         }
     </div>
 </div>

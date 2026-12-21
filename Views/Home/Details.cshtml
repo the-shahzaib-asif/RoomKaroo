@@ -104,24 +104,7 @@
             <div class="row g-4">
                 @foreach (var r in related)
                 {
-                    <div class="col-md-4">
-                        <div class="riq-card riq-card-clickable">
-                            <a asp-action="Details" asp-route-id="@r.Id">
-                                <img src="@r.ImageUrl" alt="@r.Name" class="riq-card-img" style="height: 170px;" />
-                            </a>
-                            <div class="p-3 d-flex flex-column flex-grow-1">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="small text-secondary">@r.Area</span>
-                                    <span class="riq-tag">@r.Gender</span>
-                                </div>
-                                <h6 class="fw-bold mb-2">@r.Name</h6>
-                                <div class="mt-auto d-flex justify-content-between align-items-center">
-                                    <span class="fw-semibold">Rs. @r.Price.ToString("N0")/mo</span>
-                                    <a asp-action="Details" asp-route-id="@r.Id" class="btn-outline-riq py-1 px-2 small">View</a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <partial name="_HostelMiniCard" model="r" />
                 }
             </div>
         </div>
