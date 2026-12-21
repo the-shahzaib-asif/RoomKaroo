@@ -7,7 +7,7 @@
     <div class="page-heading"><h1>Messages</h1><span class="small text-secondary" role="status" id="chatState" hidden>Connection lost. Retrying…</span></div>
     <div hidden id="refreshPanel" data-target="threadContent" data-url="@Url.Action("Messages", new { id = "" })"
          data-thread="@Model.Active?.Id" data-take="@Math.Max(Model.Messages.Count, 50)"></div>
-    <section class="inbox-grid riq-box p-0 @(explicitThread ? "thread-open" : "")" id="inbox" data-refresh="InquiriesChanged ListingsChanged">
+    <section class="inbox-grid riq-box p-0 @(explicitThread ? "thread-open" : "")" id="inbox" data-refresh="InquiriesChanged ListingsChanged RoommatesChanged">
         <div id="threadContent"><partial name="_Inbox" model="Model" /></div>
         <form id="composer" hidden>
             <textarea id="chatInput" aria-label="Your message" rows="1" required maxlength="2000" placeholder="Write a message…" aria-describedby="sendError"></textarea>

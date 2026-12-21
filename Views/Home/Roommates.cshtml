@@ -31,9 +31,8 @@
                     <div class="row g-2 mb-2">
                         <div class="col-6">
                             <label for="Area" class="riq-label">Area</label>
-                            <select id="Area" name="Area" class="riq-input">
-                                <partial name="_AreaOptions" />
-                            </select>
+                            <input id="Area" name="Area" list="adAreas" class="riq-input" maxlength="100" required placeholder="Area in Lahore" />
+                            <datalist id="adAreas"><partial name="_AreaOptions" /></datalist>
                         </div>
                         <div class="col-6">
                             <label for="Gender" class="riq-label">Gender</label>
@@ -51,9 +50,28 @@
                         <label for="Preferences" class="riq-label">Preferences</label>
                         <textarea id="Preferences" name="Preferences" maxlength="400" rows="2" class="riq-input" required></textarea>
                     </div>
-                    <button type="submit" class="btn-dark-riq w-100">Publish ad</button>
+                    <button type="submit" class="btn-dark-riq w-100">Submit for review</button>
+                    <p class="small text-secondary mt-2 mb-0">Only students can see approved ads and message you.</p>
                 </form>
             </div>
         </div>
     </div>
 </div>
+<dialog id="roommateContact" aria-labelledby="contactName">
+    <form method="post" asp-action="ContactRoommateAjax" data-operation="contact">
+        <h2 id="contactName"></h2>
+        <p id="contactContext"></p>
+        <input type="hidden" name="id" />
+        <label for="introMessage" class="riq-label">Your message</label>
+        <textarea class="riq-input" id="introMessage" name="message" required rows="4" maxlength="500"
+                  placeholder="Introduce yourself and ask about the room." autofocus></textarea>
+        <p class="small text-danger mt-2" role="alert"></p>
+        <div class="dialog-buttons">
+            <button type="button" class="btn-outline-riq" id="cancelContact">Cancel</button>
+            <button type="submit" class="btn-dark-riq">Send message</button>
+        </div>
+    </form>
+</dialog>
+@section Scripts {
+    <script src="~/js/roommates.js" asp-append-version="true"></script>
+}

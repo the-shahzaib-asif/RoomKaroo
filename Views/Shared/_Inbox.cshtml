@@ -11,7 +11,7 @@
     <div class="empty-inbox">
         <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><path d="M3 4h18v14H9l-6 4ZM8 9h8m-8 4h5" /></svg>
         <h2 class="h5 fw-bold">No conversations yet</h2>
-        <p class="text-secondary">@(owner ? "Student inquiries about your hostels will appear here." : "Send an inquiry from a hostel listing to start a chat.")</p>
+        <p class="text-secondary">@(owner ? "Student inquiries about your hostels will appear here." : "Send a hostel inquiry or message a student from a roommate ad.")</p>
         <a asp-action="@(owner ? "ListerDashboard" : "FinderHome")" asp-route-id="" class="btn-dark-riq">@(owner ? "Manage listings" : "Explore hostels")</a>
     </div>
 }
@@ -43,9 +43,13 @@ else
         <span class="person-icon" aria-hidden="true">@Initial(active)</span>
         <div class="preview-text">
             <strong class="text-truncate">@Partner(active)</strong>
-            <span class="text-truncate">@(owner ? "Student" : "Owner") · @active.HostelName</span>
+            <span class="text-truncate">@(active.RoommateId.HasValue ? active.HostelName : (owner ? "Student" : "Owner") + " · " + active.HostelName)</span>
         </div>
-        @if (!active.Archived)
+        @if (!active.IsClosed && active.RoommateId.HasValue)
+        {
+            <a class="chat-listing" asp-action="Roommates" asp-route-id="" asp-fragment="ad-@active.RoommateId">View ad ↗</a>
+        }
+        else if (!active.IsClosed)
         {
             <a class="chat-listing" asp-action="Details" asp-route-id="@active.HostelId">View hostel ↗</a>
         }
@@ -72,6 +76,6 @@ else
     </div>
     @if (active.IsClosed)
     {
-        <div class="chat-closed">@(active.Archived ? "Listing removed. This conversation is read-only." : "This earlier inquiry has no linked account. Replies are unavailable.")</div>
+        <div class="chat-closed">@(active.Archived ? "Post removed. This conversation is read-only." : "This post is unavailable. You can still read earlier messages.")</div>
     }
 }
