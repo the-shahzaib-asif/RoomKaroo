@@ -15,45 +15,64 @@
         </p>
     </div>
 
-    <div class="riq-box p-0 overflow-hidden chat-shell">
-        <div class="row g-0 chat-shell-body">
+    <div class="riq-box p-0 chat-shell">
+        <div class="row g-0 chat-body">
             <!-- Conversations list -->
-            <div class="col-md-4 chat-contacts-col">
-                <div class="p-3 border-bottom fw-bold small text-uppercase text-secondary">Conversations</div>
+            <div class="col-md-4 col-lg-3 chat-side">
+                <div class="chat-side-head">Conversations</div>
                 <div class="chat-contacts" id="chatContacts">
                     @foreach (var c in conversations)
                     {
-                        <button type="button" class="chat-contact w-100 text-start"
-                                data-name="@(isLister ? c.StudentName : c.HostelName)"
-                                data-sub="@(isLister ? "About " + c.HostelName : "Hostel owner")"
-                                data-msg="@c.Message">
-                            <div class="fw-semibold chat-contact-name">@(isLister ? c.StudentName : c.HostelName)</div>
-                            <div class="small text-secondary text-truncate">@c.Message</div>
+                        var contactName = isLister ? c.StudentName : c.HostelName;
+                        var contactSub = isLister ? "About " + c.HostelName : "Hostel owner";
+                        var initial = string.IsNullOrWhiteSpace(contactName) ? "?" : contactName.Trim().Substring(0, 1).ToUpper();
+                        var time = c.CreatedAt.ToString("HH:mm");
+                        <button type="button" class="chat-contact" data-id="@c.Id"
+                                data-name="@contactName"
+                                data-sub="@contactSub"
+                                data-msg="@c.Message"
+                                data-time="@time">
+                            <span class="chat-avatar">@initial</span>
+                            <span class="chat-contact-body">
+                                <span class="d-flex justify-content-between align-items-center gap-2">
+                                    <span class="fw-semibold chat-contact-name text-truncate">@contactName</span>
+                                    <span class="small text-secondary text-nowrap">@time</span>
+                                </span>
+                                <span class="small text-secondary text-truncate d-block">@c.Message</span>
+                            </span>
                         </button>
                     }
                     @if (!conversations.Any())
                     {
-                        <div class="p-3 small text-secondary text-center">
-                            @(isLister ? "No inquiries yet. Students will appear here when they contact you." : "No messages yet. Send an inquiry from a hostel page to start chatting.")
+                        <div class="chat-empty">
+                            <div style="font-size: 1.6rem; margin-bottom: 0.4rem;">💬</div>
+                            @(isLister
+                                ? "No inquiries yet. Students will appear here when they contact you."
+                                : "No messages yet. Send an inquiry from a hostel page to start chatting.")
                         </div>
                     }
                 </div>
             </div>
 
             <!-- Thread -->
-            <div class="col-md-8 d-flex flex-column chat-thread-col">
-                <div class="p-3 border-bottom">
-                    <div class="fw-bold" id="chatTitle">Select a conversation</div>
-                    <div class="small text-secondary" id="chatSub"></div>
-                </div>
-                <div class="chat-thread p-3" id="chatThread">
-                    <div class="chat-empty text-center text-secondary small my-4">
-                        Select a conversation from the list to start chatting.
+            <div class="col-md-8 col-lg-9 chat-main">
+                <div class="chat-head">
+                    <span class="chat-avatar" id="chatAvatar">💬</span>
+                    <div style="min-width: 0;">
+                        <div class="fw-bold" id="chatTitle">Select a conversation</div>
+                        <div class="small text-secondary" id="chatSub"></div>
                     </div>
                 </div>
-                <div class="p-3 border-top d-flex gap-2">
-                    <input id="chatInput" class="riq-input" placeholder="Type a message..." />
-                    <button type="button" class="btn-dark-riq" id="chatSend">Send</button>
+                <div class="chat-thread" id="chatThread">
+                    <div class="chat-empty">Select a conversation from the list to start chatting.</div>
+                </div>
+                <div class="chat-compose">
+                    <input id="chatInput" class="riq-input chat-input" placeholder="Type a message..." />
+                    <button type="button" class="chat-send-btn" id="chatSend" title="Send">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
+                        </svg>
+                    </button>
                 </div>
             </div>
         </div>
@@ -66,19 +85,23 @@
             var name = $(this).data("name");
             var sub = $(this).data("sub");
             var msg = $(this).data("msg");
+            var time = $(this).data("time");
+            var initial = name ? name.charAt(0).toUpperCase() : "?";
 
             $("#chatTitle").text(name);
             $("#chatSub").text(sub);
+            $("#chatAvatar").text(initial);
             $("#chatContacts .chat-contact").removeClass("active");
             $(this).addClass("active");
 
             var html =
-                '<div class="chat-msg them"><div class="chat-bubble">' + esc(msg) + '</div><div class="chat-time">Earlier</div></div>' +
+                '<div class="chat-msg them"><div class="chat-bubble">' + esc(msg) + '</div><div class="chat-time">' + esc(time) + '</div></div>' +
                 '<div class="chat-msg me"><div class="chat-bubble">Thank you for reaching out! Please share more details and I will get back to you.</div><div class="chat-time">Just now</div></div>';
 
             $("#chatThread").html(html);
             $("#chatInput").prop("disabled", false);
             $("#chatSend").prop("disabled", false);
+            $("#chatInput").focus();
         });
 
         $("#chatSend").click(function () {
