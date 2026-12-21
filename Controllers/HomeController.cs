@@ -8,6 +8,7 @@ using RoomIQ.Repositories.Interfaces;
 
 namespace RoomIQ.Controllers;
 
+[Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class HomeController(IHostelRepository hostels, IRoommateRepository roommates,
     ISavedHostelRepository saves, IInquiryRepository inquiries, UserManager<ApplicationUser> users,
@@ -25,6 +26,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return ids;
     }
 
+    [AllowAnonymous, HttpGet]
     public async Task<IActionResult> Index()
     {
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
@@ -32,6 +34,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return View((await hostels.GetAllAsync()).Take(3).ToList());
     }
 
+    [AllowAnonymous, HttpGet]
     public async Task<IActionResult> FinderHome()
     {
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
@@ -39,6 +42,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return View((await hostels.GetAllAsync()).ToList());
     }
 
+    [AllowAnonymous, HttpGet]
     public async Task<IActionResult> Details(int id)
     {
         var hostel = await hostels.GetByIdAsync(id);
@@ -48,7 +52,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return View(hostel);
     }
 
-    [HttpGet]
+    [AllowAnonymous, HttpGet]
     public async Task<IActionResult> FilterHostelsAjax(string? search, string? area, string? gender,
         int? maxPrice, bool savedOnly = false)
     {
@@ -61,7 +65,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return PartialView("_HostelGrid", results.ToList());
     }
 
-    [HttpPost, Authorize(Roles = "Finder")]
+    [HttpPost]
+    [Authorize(Roles = "Finder")]
     public async Task<IActionResult> ToggleSaveAjax(int hostelId)
     {
         var user = await users.GetUserAsync(User);
@@ -70,7 +75,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return saved == null ? NotFound(new { message = "Listing no longer available." }) : Json(new { saved });
     }
 
-    [HttpPost, Authorize(Roles = "Finder")]
+    [HttpPost]
+    [Authorize(Roles = "Finder")]
     public async Task<IActionResult> SendInquiryAjax(int hostelId, string? message)
     {
         message = message?.Trim();
@@ -94,9 +100,10 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     }
 
     private static bool ValidCategory(string area, string gender) =>
-        area is "Johar Town" or "Model Town" or "Anarkali" or "Gulberg" && gender is "Boys" or "Girls";
+        area is ("Johar Town" or "Model Town" or "Anarkali" or "Gulberg") && gender is ("Boys" or "Girls");
 
-    [HttpPost, Authorize(Policy = "PublishHostel")]
+    [HttpPost]
+    [Authorize(Roles = "Lister", Policy = "PublishHostel")]
     public async Task<IActionResult> AddHostelAjax([FromBody] ListingInput? input)
     {
         if (input == null || !ModelState.IsValid || !ValidCategory(input.Area, input.Gender))
@@ -115,7 +122,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return Json(new { success = true, id });
     }
 
-    [HttpPost, Authorize(Roles = "Lister")]
+    [HttpPost]
+    [Authorize(Roles = "Lister")]
     public async Task<IActionResult> DeleteHostelAjax(int id)
     {
         if (!await hostels.DeleteAsync(id, UserId)) return NotFound(new { message = "Listing unavailable." });
@@ -126,7 +134,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [Authorize(Roles = "Finder")]
     public async Task<IActionResult> Roommates() => View((await roommates.GetAllAsync()).ToList());
 
-    [HttpPost, Authorize(Roles = "Finder")]
+    [HttpPost]
+    [Authorize(Roles = "Finder")]
     public async Task<IActionResult> AddRoommateAjax(RoommateInput input)
     {
         if (!ModelState.IsValid || !ValidCategory(input.Area, input.Gender))
@@ -142,7 +151,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return Json(new { success = true, id });
     }
 
-    [HttpPost, Authorize(Roles = "Finder")]
+    [HttpPost]
+    [Authorize(Roles = "Finder")]
     public async Task<IActionResult> DeleteRoommateAjax(int id)
     {
         if (!await roommates.DeleteAsync(id, UserId)) return NotFound(new { message = "Post unavailable." });
@@ -157,6 +167,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return View(items.ToList());
     }
 
+    [AllowAnonymous]
     public IActionResult Error(int? statusCode)
     {
         var status = statusCode ?? (Response.StatusCode >= 400 ? Response.StatusCode : 500);

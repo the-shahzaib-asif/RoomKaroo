@@ -70,13 +70,15 @@ IF COL_LENGTH('dbo.Hostels', 'OwnerId') IS NULL
 BEGIN
     ALTER TABLE dbo.Hostels ADD OwnerId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
     EXEC(N'UPDATE h SET OwnerId=u.Id FROM Hostels h JOIN AspNetUsers u ON u.NormalizedEmail=UPPER(h.OwnerEmail)
-           WHERE u.UserRole=N''Lister'' AND h.OwnerEmail<>N''''');
+           JOIN AspNetUserRoles ur ON ur.UserId=u.Id JOIN AspNetRoles r ON ur.RoleId=r.Id
+           WHERE r.Name=N''Lister'' AND h.OwnerEmail<>N''''');
 END;
 IF COL_LENGTH('dbo.SavedHostels', 'UserId') IS NULL
 BEGIN
     ALTER TABLE dbo.SavedHostels ADD UserId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
     EXEC(N'UPDATE s SET UserId=u.Id FROM SavedHostels s JOIN AspNetUsers u ON u.NormalizedEmail=UPPER(s.UserEmail)
-           WHERE u.UserRole=N''Finder'' AND s.UserEmail<>N''''');
+           JOIN AspNetUserRoles ur ON ur.UserId=u.Id JOIN AspNetRoles r ON ur.RoleId=r.Id
+           WHERE r.Name=N''Finder'' AND s.UserEmail<>N''''');
 END;
 IF COL_LENGTH('dbo.Inquiries', 'StudentId') IS NULL
     ALTER TABLE dbo.Inquiries ADD StudentId nvarchar(450) NULL REFERENCES dbo.AspNetUsers(Id);
@@ -90,6 +92,10 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.MigrateAsync();
 
+            // Only import legacy role names on the first upgrade to Identity roles.
+            // Subsequent starts must respect removals made through UserManager.
+            await using var roleTransaction = await db.Database.BeginTransactionAsync();
+            bool importLegacyRoles = !await db.Roles.AnyAsync();
             var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
             foreach (var name in new[] { "Finder", "Lister" })
             {
@@ -106,6 +112,16 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                 }
             }
 
+            if (importLegacyRoles)
+            {
+                await db.Database.ExecuteSqlRawAsync("""
+                    INSERT INTO AspNetUserRoles (UserId, RoleId)
+                    SELECT u.Id, r.Id FROM AspNetUsers u
+                    JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
+                    """);
+            }
+            await roleTransaction.CommitAsync();
+
             using var conn = new SqlConnection(db.Database.GetConnectionString());
             await conn.OpenAsync();
             await using var tx = await conn.BeginTransactionAsync();
@@ -117,13 +133,6 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                     CREATE INDEX IX_Inquiries_Student ON dbo.Inquiries(StudentId,HostelId);
                 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.Hostels') AND name='IX_Hostels_Owner')
                     CREATE INDEX IX_Hostels_Owner ON dbo.Hostels(OwnerId);
-                """, transaction: tx);
-            // Only migrate users who have no role assignment. Identity is authoritative afterwards.
-            await conn.ExecuteAsync("""
-                INSERT INTO AspNetUserRoles (UserId, RoleId)
-                SELECT u.Id, r.Id FROM AspNetUsers u
-                JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
-                WHERE NOT EXISTS (SELECT 1 FROM AspNetUserRoles ur WHERE ur.UserId = u.Id)
                 """, transaction: tx);
             await tx.CommitAsync();
         }

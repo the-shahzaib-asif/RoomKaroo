@@ -32,7 +32,6 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
-    // A fresh cookie issues Identity roles for accounts created before the upgrade.
     options.Cookie.Name = "RoomKaroo.Identity.v2";
     options.LoginPath = "/Identity/Account/Login";
     options.AccessDeniedPath = "/Identity/Account/AccessDenied";
@@ -41,8 +40,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddAuthorization(options =>
-    options.AddPolicy("PublishHostel", policy => policy.RequireRole("Lister")
-        .RequireClaim("permission", "hostel.publish")));
+    options.AddPolicy("PublishHostel", policy => policy.RequireClaim("permission", "hostel.publish")));
 
 builder.Services.AddScoped<IHostelRepository, HostelRepository>();
 builder.Services.AddScoped<IRoommateRepository, RoommateRepository>();

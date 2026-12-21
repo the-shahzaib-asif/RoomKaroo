@@ -84,7 +84,6 @@ namespace RoomIQ.Areas.Identity.Pages.Account
             {
                 var user = CreateUser();
                 user.FullName = Input.FullName.Trim();
-                user.UserRole = Input.UserRole;
                 Input.Email = Input.Email.Trim();
 
                 await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
@@ -101,7 +100,8 @@ namespace RoomIQ.Areas.Identity.Pages.Account
                     _logger.LogInformation("User created a new account with password.");
                     await _signInManager.SignInAsync(user, isPersistent: false);
                     if (ReturnUrl != null) return LocalRedirect(ReturnUrl);
-                    return RedirectToAction(Input.UserRole == "Lister" ? "ListerDashboard" : "FinderHome",
+                    var owner = await _userManager.IsInRoleAsync(user, "Lister");
+                    return RedirectToAction(owner ? "ListerDashboard" : "FinderHome",
                         "Home", new { area = "" });
                 }
 
