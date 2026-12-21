@@ -13,6 +13,31 @@
         noticeTimer = setTimeout(() => feedback.hidden = true, 4200);
     }
 
+    // Capture the submit before Unobtrusive Ajax, including keyboard submissions on live panels.
+    const dialog = document.getElementById("confirmAction");
+    const accept = document.getElementById("acceptAction");
+    let awaiting;
+    document.addEventListener("submit", event => {
+        const form = event.target;
+        if (!form.dataset.confirm || form.confirmed) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        awaiting = form;
+        document.getElementById("confirmTitle").textContent = form.dataset.confirm;
+        document.getElementById("confirmBody").textContent = form.dataset.description;
+        accept.textContent = form.dataset.accept;
+        accept.classList.toggle("danger", form.dataset.danger === "yes");
+        dialog.showModal();
+    }, true);
+    document.getElementById("cancelAction").onclick = () => dialog.close();
+    accept.onclick = () => {
+        dialog.close();
+        if (!awaiting?.isConnected) return notify("This page changed. Check the item and try again.", true);
+        awaiting.confirmed = true;
+        awaiting.requestSubmit();
+        awaiting.confirmed = false;
+    };
+
     function filter() {
         clearTimeout(filterTimer);
         const valid = filters.checkValidity();
@@ -30,10 +55,11 @@
 
     // Callbacks are resolved by name from the Razor forms' data-ajax attributes.
     window.Room = {
+        notify, refresh,
         begin(xhr) {
             if (this.method === "get") {
                 this.pending?.abort();
-                this.scrollPosition = document.querySelector(".inbox-side")?.scrollTop;
+                Room.capture?.();
             } else {
                 if (this.pending) return false;
                 this.querySelector("button").disabled = true;
@@ -46,7 +72,6 @@
             this.pending = null;
             this.removeAttribute("aria-busy");
             if (this.method === "post") this.querySelector("button").disabled = false;
-            if (this.scrollPosition) document.querySelector(".inbox-side")?.scrollTo(0, this.scrollPosition);
         },
         failed(xhr) {
             if (xhr.statusText === "abort") return;
@@ -62,19 +87,21 @@
             button.setAttribute("aria-pressed", String(result.saved));
             if (filters && (filters.pending || filters.elements.savedOnly.checked)) refresh();
         },
-        inquired() {
+        inquired(result) {
             this.reset();
             const status = document.getElementById("inqFeedback");
             status.textContent = "Inquiry sent to the owner.";
             status.classList.add("text-success");
+            document.getElementById("openChat").href = result.url;
         },
         published() {
             this.reset();
-            notify(this.id === "addHostelForm" ? "Hostel published." : "Ad published.");
+            if (this.id !== "addHostelForm") notify("Roommate ad published.");
+            else if (!Room.online) notify("Hostel listed successfully.");
             refresh();
         },
         removed() {
-            notify(this.closest("#ownerPanel") ? "Listing deleted." : "Ad deleted.");
+            notify(this.closest("#ownerPanel") ? "Listing removed. Your conversations are still available." : "Ad deleted.");
             refresh();
         }
     };

@@ -1,7 +1,7 @@
 @{
     bool owner = User.IsInRole("Lister");
     var page = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
-    var isHome = ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && page != "Error";
+    var live = (ViewContext.RouteData.Values["controller"]?.ToString() == "Home" || User.Identity?.IsAuthenticated == true) && page != "Error";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body>
+<body data-signed-out="@(TempData["SignedOut"] is true ? "yes" : null)">
     <header class="riq-nav sticky-top">
         <div class="container nav-frame">
             <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">
@@ -26,19 +26,22 @@
                 <partial name="_Navigation" model="page" />
             </nav>
             <div class="account-links">
+                @if (live && (owner || User.IsInRole("Finder")))
+                {
+                    <partial name="_Activity" model="page" />
+                }
                 <partial name="_LoginPartial" />
             </div>
         </div>
     </header>
     <main>
-        <div id="feedback" class="riq-notice" role="status" hidden></div>
         @RenderBody()
     </main>
     <footer class="rq-footer">
         <div class="container footer-row">
             <span>© @DateTime.Now.Year RoomKaroo</span>
             <nav aria-label="Footer"><partial name="_Navigation" model="page" /></nav>
-            @if (isHome)
+            @if (live)
             {
                 <span id="liveStatus" data-hub="@Url.Content("~/hubs/room")" aria-live="polite">Connecting…</span>
             }
@@ -48,12 +51,28 @@
             }
         </div>
     </footer>
+    <div id="feedback" class="riq-notice" role="status" hidden></div>
+    <dialog id="confirmAction" aria-labelledby="confirmTitle" aria-describedby="confirmBody">
+        <div class="dialog-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" class="line-icon"><path d="M12 8v5m0 3v.2M10 4 2 18q-1 2 2 2h16q3 0 2-2L14 4q-2-3-4 0Z"/></svg>
+        </div>
+        <h2 id="confirmTitle"></h2>
+        <p id="confirmBody"></p>
+        <div class="dialog-buttons">
+            <button type="button" id="cancelAction" class="btn-outline-riq" autofocus>Cancel</button>
+            <button type="button" id="acceptAction" class="btn-dark-riq"></button>
+        </div>
+    </dialog>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    @if (isHome)
+    @if (live)
     {
         <script src="~/lib/jquery-ajax-unobtrusive/jquery.unobtrusive-ajax.min.js" asp-append-version="true"></script>
         <script src="~/js/site.js" asp-append-version="true"></script>
         <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+        @if (page == "Messages")
+        {
+            <script src="~/js/chat.js" asp-append-version="true"></script>
+        }
         <script src="~/js/live.js" asp-append-version="true"></script>
     }
     @await RenderSectionAsync("Scripts", required: false)

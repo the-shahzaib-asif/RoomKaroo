@@ -1,39 +1,77 @@
-@model List<Inquiry>
+@model Inbox
 @{
     bool owner = User.IsInRole("Lister");
-    int.TryParse(ViewContext.RouteData.Values["id"]?.ToString(), out var selectedId);
-    var selected = Model.FirstOrDefault(i => i.Id == selectedId) ?? Model.FirstOrDefault();
+    var active = Model.Active;
+    string Partner(Inquiry item) => owner ? item.StudentName : item.OwnerName;
+    string Initial(Inquiry item) => string.IsNullOrWhiteSpace(Partner(item)) ? "?" :
+        System.Globalization.StringInfo.GetNextTextElement(Partner(item).Trim()).ToUpperInvariant();
 }
-
-@if (selected == null)
+@if (active == null)
 {
-    <div class="riq-box py-5 text-center">
-        <h2 class="h5 fw-bold">No inquiries yet</h2>
-        <p class="text-secondary">@(owner ? "Student inquiries will appear here when someone asks about your listing." : "Open a hostel and send your first question.")</p>
-        <a asp-action="@(owner ? "ListerDashboard" : "FinderHome")" class="btn-dark-riq">@(owner ? "Manage listings" : "Explore hostels")</a>
+    <div class="empty-inbox">
+        <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><path d="M3 4h18v14H9l-6 4ZM8 9h8m-8 4h5" /></svg>
+        <h2 class="h5 fw-bold">No conversations yet</h2>
+        <p class="text-secondary">@(owner ? "Student inquiries about your hostels will appear here." : "Send an inquiry from a hostel listing to start a chat.")</p>
+        <a asp-action="@(owner ? "ListerDashboard" : "FinderHome")" asp-route-id="" class="btn-dark-riq">@(owner ? "Manage listings" : "Explore hostels")</a>
     </div>
 }
 else
 {
-    <div class="inbox-grid riq-box p-0">
-        <nav class="inbox-side" aria-label="Inquiries">
-            <h2 class="riq-label p-3 mb-0">@(owner ? "Received" : "Sent") · @Model.Count</h2>
-            @foreach (var item in Model)
-            {
-                <a asp-action="Messages" asp-route-id="@item.Id" asp-fragment="reading"
-                   class="inbox-link @(item.Id == selected.Id ? "selected" : "")" aria-current="@(item.Id == selected.Id ? "true" : "false")">
-                    <strong class="text-truncate">@(owner ? item.StudentName : item.HostelName)</strong>
-                    <span class="small text-truncate">@item.Message</span>
-                    <small>@item.CreatedAt.ToString("dd MMM · h:mm tt")</small>
-                </a>
-            }
-        </nav>
-        <article class="inbox-reading" id="reading">
-            <span class="riq-tag">@(owner ? "Received inquiry" : "Sent inquiry")</span>
-            <h2 class="h4 fw-bold mt-3 mb-1">@selected.HostelName</h2>
-            <div class="small text-secondary">@(owner ? $"From {selected.StudentName}" : $"To {selected.OwnerName}") · @selected.CreatedAt.ToString("dd MMM yyyy, h:mm tt")</div>
-            <p class="inbox-message">@selected.Message</p>
-            <a asp-action="Details" asp-route-id="@selected.HostelId" class="btn-outline-riq">View hostel</a>
-        </article>
+    <nav class="inbox-side" aria-label="Conversations">
+        <h2>Conversations <span class="riq-tag">@Model.Threads.Count</span></h2>
+        @foreach (var item in Model.Threads)
+        {
+            <a asp-action="Messages" asp-route-id="@item.Id" data-thread="@item.Id" class="inbox-link"
+               aria-current="@(item.Id == active.Id ? "true" : null)">
+                <span class="person-icon" aria-hidden="true">@Initial(item)</span>
+                <span class="preview-text">
+                    <strong class="text-truncate">@Partner(item)</strong>
+                    <span class="text-truncate">@item.HostelName</span>
+                    <span class="text-truncate">@(item.Mine ? "You: " : "")@item.Message</span>
+                </span>
+                <span class="thread-meta">
+                    <time>@item.CreatedAt.ToString(item.CreatedAt.Date == DateTime.Today ? "h:mm tt" : "dd MMM")</time>
+                    @if (item.Unread > 0) { <span class="red-count">@item.Unread</span> }
+                </span>
+            </a>
+        }
+    </nav>
+    <div class="chat-header" data-active="@active.Id" data-closed="@(active.IsClosed ? "yes" : "no")">
+        <a class="icon-action d-md-none" asp-action="Messages" asp-route-id="" aria-label="All conversations">
+            <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg>
+        </a>
+        <span class="person-icon" aria-hidden="true">@Initial(active)</span>
+        <div class="preview-text">
+            <strong class="text-truncate">@Partner(active)</strong>
+            <span class="text-truncate">@(owner ? "Student" : "Owner") · @active.HostelName</span>
+        </div>
+        @if (!active.Archived)
+        {
+            <a class="chat-listing" asp-action="Details" asp-route-id="@active.HostelId">View hostel ↗</a>
+        }
     </div>
+    <div id="history" role="log" aria-label="Message history" tabindex="0">
+        @if (Model.HasOlder)
+        {
+            <button type="button" class="link-button" id="older">Load earlier messages</button>
+        }
+        @if (Model.Messages.Count == 0) { <div class="bubble">@active.Message</div> }
+        @{ DateTime? previous = null; }
+        @foreach (var message in Model.Messages)
+        {
+            if (message.CreatedAt.Date != previous)
+            {
+                previous = message.CreatedAt.Date;
+                <div class="chat-date">@(previous == DateTime.Today ? "Today" : message.CreatedAt.ToString("dd MMM yyyy"))</div>
+            }
+            <div class="bubble @(message.Mine ? "mine" : "theirs")" data-message="@message.Id">
+                <span>@message.Body</span>
+                <time>@message.CreatedAt.ToString("h:mm tt")</time>
+            </div>
+        }
+    </div>
+    @if (active.IsClosed)
+    {
+        <div class="chat-closed">@(active.Archived ? "Listing removed. This conversation is read-only." : "This earlier inquiry has no linked account. Replies are unavailable.")</div>
+    }
 }

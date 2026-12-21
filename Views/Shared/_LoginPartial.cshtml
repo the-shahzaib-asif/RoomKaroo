@@ -6,7 +6,8 @@
 {
     var account = await UserManager.GetUserAsync(User);
     <span class="profile-name" title="@account?.FullName">@account?.FullName · @(User.IsInRole("Lister") ? "Owner" : User.IsInRole("Finder") ? "Student" : "Account")</span>
-    <form method="post" asp-area="Identity" asp-page="/Account/Logout">
+    <form method="post" asp-area="Identity" asp-page="/Account/Logout" id="logoutForm"
+          data-confirm="Log out of RoomKaroo?" data-description="You’ll need to sign in again to access your messages." data-accept="Log out">
         <button type="submit" class="btn-outline-riq py-1 px-3">Log out</button>
     </form>
 }

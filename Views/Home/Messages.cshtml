@@ -1,16 +1,25 @@
-@model List<Inquiry>
+@model Inbox
 @{
     ViewData["Title"] = "Messages";
+    bool explicitThread = Context.Request.RouteValues["id"] != null || Context.Request.Query.ContainsKey("id");
 }
-<div class="container mt-5">
-    <div class="page-heading">
-        <div>
-            <h1>Messages</h1>
-            <p>@(User.IsInRole("Lister") ? "Inquiries about your hostels." : "Inquiries you sent to hostel owners.")</p>
-        </div>
-    </div>
-    <partial name="_LivePanel" model="@("inbox")" />
-    <section id="inbox" data-refresh="InquiriesChanged ListingsChanged">
-        <partial name="_Inbox" model="Model" />
+<div class="container chat-page">
+    <div class="page-heading"><h1>Messages</h1><span class="connection-note" role="status" id="chatState">Connecting…</span></div>
+    <form hidden id="refreshPanel" action="@Url.Action("Messages", new { id = "" })" method="get"
+          data-ajax="true" data-ajax-method="GET" data-ajax-update="#threadContent"
+          data-ajax-success="Room.history" data-ajax-begin="Room.begin" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+        <input type="hidden" name="id" value="@Model.Active?.Id" />
+        <input type="hidden" name="take" value="@Math.Max(Model.Messages.Count, 50)" />
+    </form>
+    <section class="inbox-grid riq-box p-0 @(explicitThread ? "thread-open" : "")" id="inbox" data-refresh="InquiriesChanged ListingsChanged">
+        <div id="threadContent"><partial name="_Inbox" model="Model" /></div>
+        <form id="composer" hidden>
+            <textarea id="chatInput" aria-label="Your message" rows="1" required maxlength="2000" placeholder="Write a message…" aria-describedby="sendError"></textarea>
+            <button class="btn-dark-riq" type="submit" disabled aria-label="Send message">
+                <span>Send</span>
+                <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><path d="m3 3 18 9-18 9 3-9-3-9ZM6 12h15"/></svg>
+            </button>
+            <small role="alert" id="sendError" class="text-danger" hidden></small>
+        </form>
     </section>
 </div>

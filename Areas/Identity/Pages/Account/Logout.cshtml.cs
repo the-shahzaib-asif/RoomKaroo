@@ -25,6 +25,7 @@ namespace RoomIQ.Areas.Identity.Pages.Account
         public async Task<IActionResult> OnPost(string returnUrl = null)
         {
             await _signInManager.SignOutAsync();
+            TempData["SignedOut"] = true;
             _logger.LogInformation("User logged out.");
             if (Url.IsLocalUrl(returnUrl))
             {

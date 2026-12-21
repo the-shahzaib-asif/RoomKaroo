@@ -37,7 +37,7 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
     public async Task ReadMessages(int inquiryId, int through)
     {
         if (await chats.ReadAsync(inquiryId, UserId, through))
-            await updates.ActivityAsync(UserId);
+            await updates.ReadAsync(UserId, inquiryId, through);
     }
 
     [Authorize(Roles = "Finder,Lister")]
@@ -52,6 +52,8 @@ public sealed class RoomUpdates(IHubContext<RoomHub> hub, ILogger<RoomUpdates> l
 {
     public Task ListingsAsync() => NotifyAsync(hub.Clients.All, "ListingsChanged");
     public Task RoommatesAsync() => NotifyAsync(hub.Clients.Group("students"), "RoommatesChanged");
+    public Task ReadAsync(string userId, int id, int through) =>
+        NotifyAsync(hub.Clients.User(userId), "MessagesRead", id, through);
     public Task ActivityAsync(string userId) => NotifyAsync(hub.Clients.User(userId), "ActivityChanged");
 
     // Wake every tab of the two participants. Fetch message bodies through authorized Razor views.
