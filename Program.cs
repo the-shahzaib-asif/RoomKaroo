@@ -15,8 +15,10 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<RoomUpdates>();
 
 // Identity stores use EF Core. Application queries use Dapper.
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+var sqlServer = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Missing DefaultConnection.");
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(sqlServer));
+builder.Services.AddSingleton(new SqlConnectionFactory(sqlServer));
 
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {

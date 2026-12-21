@@ -1,16 +1,15 @@
 using Dapper;
-using Microsoft.Data.SqlClient;
+using RoomIQ.Data;
 using RoomIQ.Repositories.Interfaces;
 
 namespace RoomIQ.Repositories;
 
-public class SavedHostelRepository(IConfiguration config) : ISavedHostelRepository
+public class SavedHostelRepository(SqlConnectionFactory connections) : ISavedHostelRepository
 {
-    private readonly string connection = config.GetConnectionString("DefaultConnection")!;
 
     public async Task<IEnumerable<int>> GetSavedIdsByUserAsync(string userId)
     {
-        using var conn = new SqlConnection(connection);
+        using var conn = connections.Create();
         return await conn.QueryAsync<int>("""
             SELECT DISTINCT s.HostelId FROM SavedHostels s JOIN Hostels h ON h.Id=s.HostelId
             WHERE s.UserId=@userId
@@ -19,7 +18,7 @@ public class SavedHostelRepository(IConfiguration config) : ISavedHostelReposito
 
     public async Task<bool?> ToggleSaveAsync(string userId, string email, int hostelId)
     {
-        using var conn = new SqlConnection(connection);
+        using var conn = connections.Create();
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var saved = await conn.ExecuteScalarAsync<bool?>("""

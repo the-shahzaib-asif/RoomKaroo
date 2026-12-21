@@ -31,7 +31,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     {
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
         await LoadSavesAsync();
-        return View((await hostels.GetAllAsync()).Take(3).ToList());
+        return View((await hostels.GetLatestAsync()).ToList());
     }
 
     [AllowAnonymous, HttpGet]

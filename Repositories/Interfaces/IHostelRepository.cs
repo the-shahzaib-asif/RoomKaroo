@@ -7,6 +7,7 @@ namespace RoomIQ.Repositories.Interfaces
     public interface IHostelRepository
     {
         Task<IEnumerable<Hostel>> GetAllAsync();
+        Task<IEnumerable<Hostel>> GetLatestAsync();
         Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerId);
         Task<Hostel?> GetByIdAsync(int id);
         Task<IEnumerable<Hostel>> GetRelatedAsync(string area, int excludeId);
