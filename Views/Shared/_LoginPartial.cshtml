@@ -5,7 +5,7 @@
 @if (SignInManager.IsSignedIn(User))
 {
     var account = await UserManager.GetUserAsync(User);
-    <span class="profile-name" title="@account?.FullName">@account?.FullName · @(User.IsInRole("Lister") ? "Owner" : "Student")</span>
+    <span class="profile-name" title="@account?.FullName">@account?.FullName · @(User.IsInRole("Lister") ? "Owner" : User.IsInRole("Finder") ? "Student" : "Account")</span>
     <form method="post" asp-area="Identity" asp-page="/Account/Logout">
         <button type="submit" class="btn-outline-riq py-1 px-3">Log out</button>
     </form>

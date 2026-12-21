@@ -5,15 +5,16 @@
 
 <div class="container mt-5">
     <div class="riq-box hero mb-4 text-center">
-        <span class="riq-tag mb-3 d-inline-block">Student Housing in Lahore</span>
-        <h1 class="fw-bold mb-3">
+        <span class="riq-tag mb-3 d-inline-block">Student housing in Lahore</span>
+        <h1 class="fw-bold mb-2">
             Find a hostel near campus.
         </h1>
         <p class="text-secondary mx-auto mb-4" style="max-width: 560px;">
-            Compare rent, facilities and available beds across Lahore. Sign in to save hostels and send inquiries.
+            Compare rent, facilities and available beds across Lahore.
+            @(User.IsInRole("Finder") ? "Save your favourites and ask owners about availability." : "Sign in to save hostels and send inquiries.")
         </p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
-            <a asp-controller="Home" asp-action="FinderHome" class="btn-dark-riq px-4 py-2">Browse Hostels</a>
+            <a asp-controller="Home" asp-action="FinderHome" class="btn-dark-riq px-4 py-2">Browse hostels</a>
             @if (User.IsInRole("Finder"))
             {
                 <a asp-action="Roommates" class="btn-outline-riq px-4 py-2">Find roommates</a>

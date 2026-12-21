@@ -1,6 +1,7 @@
 @{
     bool owner = User.IsInRole("Lister");
-    var page = ViewContext.RouteData.Values["action"]?.ToString();
+    var page = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var isHome = ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && page != "Error";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -14,9 +15,15 @@
 <body>
     <header class="riq-nav sticky-top">
         <div class="container nav-frame">
-            <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">Room<span>Karoo</span></a>
+            <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">
+                <svg viewBox="0 0 28 28" aria-hidden="true" fill="none">
+                    <path d="M3 12 14 3l11 9v12H3Z" fill="#096c60" stroke="#096c60" stroke-linejoin="round" stroke-width="2" />
+                    <path d="M11 25V14h6v11" stroke="white" stroke-width="2.5" stroke-linejoin="round" />
+                </svg>
+                Room<span>Karoo</span>
+            </a>
             <nav aria-label="Main" class="main-links">
-                <partial name="_Navigation" model="@(page ?? string.Empty)" />
+                <partial name="_Navigation" model="page" />
             </nav>
             <div class="account-links">
                 <partial name="_LoginPartial" />
@@ -30,18 +37,25 @@
     <footer class="rq-footer">
         <div class="container footer-row">
             <span>© @DateTime.Now.Year RoomKaroo</span>
-            <nav aria-label="Footer"><partial name="_Navigation" model="@(page ?? string.Empty)" /></nav>
-            @if (ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && page != "Error")
+            <nav aria-label="Footer"><partial name="_Navigation" model="page" /></nav>
+            @if (isHome)
             {
                 <span id="liveStatus" data-hub="@Url.Content("~/hubs/room")" aria-live="polite">Connecting…</span>
+            }
+            else
+            {
+                <span>Lahore, Pakistan</span>
             }
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/jquery-ajax-unobtrusive/jquery.unobtrusive-ajax.min.js" asp-append-version="true"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
-    <script src="~/js/live.js" asp-append-version="true"></script>
+    @if (isHome)
+    {
+        <script src="~/lib/jquery-ajax-unobtrusive/jquery.unobtrusive-ajax.min.js" asp-append-version="true"></script>
+        <script src="~/js/site.js" asp-append-version="true"></script>
+        <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+        <script src="~/js/live.js" asp-append-version="true"></script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

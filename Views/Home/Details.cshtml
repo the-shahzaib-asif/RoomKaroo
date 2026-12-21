@@ -8,7 +8,7 @@
 
 <div class="container mt-4">
     <div class="mb-3">
-        <a asp-action="FinderHome" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "Owner dashboard" : "All hostels")</a>
+        <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "Owner dashboard" : "All hostels")</a>
     </div>
 
     <div class="row g-4">
@@ -29,16 +29,16 @@
                         }
                     </div>
 
-                    <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">@Model.Name</h2>
+                    <h1 class="h2 fw-bold mb-1">@Model.Name</h1>
                     <div class="d-flex flex-wrap align-items-center gap-3 text-secondary small mb-4">
                         <span>@Model.Address</span>
                         <a href="@mapUrl" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-medium">View on Google Maps ↗</a>
                     </div>
 
-                    <h6 class="riq-label mb-2">About This Hostel</h6>
+                    <h6 class="riq-label mb-2">About this hostel</h6>
                     <p class="mb-4" style="line-height: 1.65;">@Model.Description</p>
 
-                    <h6 class="riq-label mb-2">Amenities & Facilities</h6>
+                    <h6 class="riq-label mb-2">Facilities</h6>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach (var fac in amenities)
                         {
@@ -53,14 +53,14 @@
         <div class="col-lg-4">
             <div class="riq-box sticky-top" style="top: 85px;">
                 <div class="pb-3 mb-3 border-bottom">
-                    <span class="text-secondary small d-block">Monthly Rent</span>
+                    <span class="text-secondary small d-block">Monthly rent</span>
                     <span class="fw-bold" style="font-size: 1.7rem;">Rs. @Model.Price.ToString("N0")</span>
                     <span class="text-secondary small"> / month</span>
                 </div>
 
                 <div class="small mb-3">
-                    <div class="d-flex justify-content-between py-1">
-                        <span class="text-secondary">Managed By</span>
+                    <div class="d-flex gap-2 flex-wrap justify-content-between py-1">
+                        <span class="text-secondary">Managed by</span>
                         <span class="fw-semibold">@Model.OwnerName</span>
                     </div>
                 </div>
@@ -96,8 +96,8 @@
     <!-- Related Hostels Section -->
     @if (related.Any())
     {
-        <div class="mt-5 pt-4 border-top">
-            <h4 class="fw-bold mb-3">More Hostels You Might Like</h4>
+        <div class="mt-4 pt-4 border-top">
+            <h4 class="fw-bold mb-3">More hostels</h4>
             <div class="row g-4">
                 @foreach (var r in related)
                 {

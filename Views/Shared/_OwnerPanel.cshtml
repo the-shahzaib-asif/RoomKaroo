@@ -4,7 +4,7 @@
 }
 
 <div class="riq-box mb-4">
-    <h4 class="fw-bold">Your hostels <span class="riq-tag">@Model.Count</span></h4>
+    <h2 class="h5 fw-bold">Your hostels <span class="riq-tag">@Model.Count</span></h2>
     @if (!Model.Any()) { <p class="text-secondary mb-0">Your first listing will appear here.</p> }
     @foreach (var h in Model)
     {
@@ -26,7 +26,7 @@
 </div>
 <div class="riq-box">
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-        <h5 class="fw-bold mb-0">Recent inquiries</h5>
+        <h2 class="h5 fw-bold mb-0">Recent inquiries</h2>
         <a asp-action="Messages" class="small">View all (@inquiries.Count)</a>
     </div>
     @if (!inquiries.Any()) { <p class="text-secondary small mb-0 mt-3">No student inquiries yet.</p> }
