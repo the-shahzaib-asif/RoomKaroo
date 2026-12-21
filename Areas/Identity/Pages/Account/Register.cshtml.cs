@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using RoomIQ.Data;
 using RoomIQ.Models;
 
@@ -80,52 +83,57 @@ namespace RoomIQ.Areas.Identity.Pages.Account
         {
             if (_signInManager.IsSignedIn(User)) return LocalRedirect(Url.Content("~/"));
             ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
-            if (ModelState.IsValid)
-            {
-                var user = CreateUser();
-                user.FullName = Input.FullName.Trim();
-                Input.Email = Input.Email.Trim();
+            if (!ModelState.IsValid) return Page();
 
-                await _userStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
-                await _emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
-                // Keep registration and role assignment atomic.
-                await using var transaction = await _db.Database.BeginTransactionAsync();
-                var result = await _userManager.CreateAsync(user, Input.Password);
-                if (result.Succeeded)
-                    result = await _userManager.AddToRoleAsync(user, Input.UserRole);
-
-                if (result.Succeeded)
-                {
-                    await transaction.CommitAsync();
-                    _logger.LogInformation("User created a new account with password.");
-                    await _signInManager.SignInAsync(user, isPersistent: false);
-                    if (ReturnUrl != null) return LocalRedirect(ReturnUrl);
-                    var owner = await _userManager.IsInRoleAsync(user, "Lister");
-                    return RedirectToAction(owner ? "ListerDashboard" : "FinderHome",
-                        "Home", new { area = "" });
-                }
-
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
-            }
-
-            return Page();
-        }
-
-        private ApplicationUser CreateUser()
-        {
+            // Retry the complete operation on a SQL deadlock. Authentication only happens after commit.
+            var strategy = _db.Database.CreateExecutionStrategy();
+            ApplicationUser user;
+            IdentityResult result;
             try
             {
-                return Activator.CreateInstance<ApplicationUser>();
+                (user, result) = await strategy.ExecuteAsync(RegisterWithRoleAsync);
             }
-            catch
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
             {
-                throw new InvalidOperationException($"Can't create an instance of '{nameof(ApplicationUser)}'. " +
-                    $"Ensure that '{nameof(ApplicationUser)}' is not an abstract class and has a parameterless constructor, or alternatively " +
-                    $"override the register page in /Areas/Identity/Pages/Account/Register.cshtml");
+                ModelState.AddModelError(string.Empty, "This email is already registered. Please sign in.");
+                return Page();
             }
+            catch (RetryLimitExceededException ex)
+            {
+                _logger.LogWarning(ex, "Registration temporarily unavailable.");
+                ModelState.AddModelError(string.Empty, "Registration is busy. Please try again in a moment.");
+                return Page();
+            }
+
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                    ModelState.AddModelError(string.Empty, error.Description);
+                return Page();
+            }
+
+            await _signInManager.SignInAsync(user, isPersistent: false);
+            if (ReturnUrl != null) return LocalRedirect(ReturnUrl);
+            var owner = await _userManager.IsInRoleAsync(user, "Lister");
+            return RedirectToAction(owner ? "ListerDashboard" : "FinderHome", "Home", new { area = "" });
+        }
+
+        private async Task<(ApplicationUser, IdentityResult)> RegisterWithRoleAsync()
+        {
+            // Discard tracked entities from a rolled-back attempt before creating the next user.
+            _db.ChangeTracker.Clear();
+            var user = new ApplicationUser { FullName = Input.FullName.Trim() };
+            var email = Input.Email.Trim();
+            var cancellation = HttpContext.RequestAborted;
+            await _userStore.SetUserNameAsync(user, email, cancellation);
+            await _emailStore.SetEmailAsync(user, email, cancellation);
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellation);
+            var result = await _userManager.CreateAsync(user, Input.Password);
+            if (result.Succeeded)
+                result = await _userManager.AddToRoleAsync(user, Input.UserRole);
+            if (result.Succeeded)
+                await transaction.CommitAsync(cancellation);
+            return (user, result);
         }
 
         private IUserEmailStore<ApplicationUser> GetEmailStore()

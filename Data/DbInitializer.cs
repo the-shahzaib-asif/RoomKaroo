@@ -92,35 +92,39 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.MigrateAsync();
 
-            // Only import legacy role names on the first upgrade to Identity roles.
-            // Subsequent starts must respect removals made through UserManager.
-            await using var roleTransaction = await db.Database.BeginTransactionAsync();
-            bool importLegacyRoles = !await db.Roles.AnyAsync();
-            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-            foreach (var name in new[] { "Finder", "Lister" })
+            await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
-                var role = await roles.FindByNameAsync(name);
-                if (role == null)
+                db.ChangeTracker.Clear();
+                // Only import legacy role names on the first upgrade to Identity roles.
+                // Subsequent starts must respect removals made through UserManager.
+                await using var roleTransaction = await db.Database.BeginTransactionAsync();
+                bool importLegacyRoles = !await db.Roles.AnyAsync();
+                var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+                foreach (var name in new[] { "Finder", "Lister" })
                 {
-                    role = new IdentityRole(name);
-                    EnsureSuccess(await roles.CreateAsync(role));
+                    var role = await roles.FindByNameAsync(name);
+                    if (role == null)
+                    {
+                        role = new IdentityRole(name);
+                        EnsureSuccess(await roles.CreateAsync(role));
+                    }
+                    if (name == "Lister" && !(await roles.GetClaimsAsync(role))
+                        .Any(c => c.Type == "permission" && c.Value == "hostel.publish"))
+                    {
+                        EnsureSuccess(await roles.AddClaimAsync(role, new Claim("permission", "hostel.publish")));
+                    }
                 }
-                if (name == "Lister" && !(await roles.GetClaimsAsync(role))
-                    .Any(c => c.Type == "permission" && c.Value == "hostel.publish"))
-                {
-                    EnsureSuccess(await roles.AddClaimAsync(role, new Claim("permission", "hostel.publish")));
-                }
-            }
 
-            if (importLegacyRoles)
-            {
-                await db.Database.ExecuteSqlRawAsync("""
-                    INSERT INTO AspNetUserRoles (UserId, RoleId)
-                    SELECT u.Id, r.Id FROM AspNetUsers u
-                    JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
-                    """);
-            }
-            await roleTransaction.CommitAsync();
+                if (importLegacyRoles)
+                {
+                    await db.Database.ExecuteSqlRawAsync("""
+                        INSERT INTO AspNetUserRoles (UserId, RoleId)
+                        SELECT u.Id, r.Id FROM AspNetUsers u
+                        JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
+                        """);
+                }
+                await roleTransaction.CommitAsync();
+            });
 
             using var conn = new SqlConnection(db.Database.GetConnectionString());
             await conn.OpenAsync();
