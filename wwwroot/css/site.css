@@ -186,21 +186,20 @@ body {
 
 /* ===== Footer ===== */
 .rq-footer {
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    color: var(--text-muted);
+    background: #1d1d1f;
+    color: #86868b;
     margin-top: 2.5rem;
 }
 
 .rq-footer-logo {
     font-size: 1.25rem;
     font-weight: 800;
-    color: var(--text-main);
+    color: #ffffff;
 }
 
 .rq-footer-heading {
     font-weight: 700;
-    color: var(--text-main);
+    color: #ffffff;
     font-size: 0.85rem;
     text-transform: uppercase;
     letter-spacing: 0.4px;
@@ -208,23 +207,25 @@ body {
 }
 
 .rq-footer-link {
-    color: var(--text-muted);
+    color: #a1a1a6;
     text-decoration: none;
+    transition: color 0.15s ease;
 }
 
 .rq-footer-link:hover {
-    color: var(--text-main);
+    color: #ffffff;
     text-decoration: none;
 }
 
 .rq-footer-text {
-    color: var(--text-muted);
+    color: #a1a1a6;
 }
 
 .rq-footer-bottom {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
     padding-top: 0.75rem;
     padding-bottom: 1rem;
+    color: #86868b;
 }
 
 /* ===== Chat / Messages ===== */
