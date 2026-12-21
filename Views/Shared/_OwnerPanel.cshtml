@@ -17,24 +17,26 @@
             <form method="post" asp-action="DeleteHostelAjax"
                   data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
                   data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
-                  data-ajax-confirm="Delete this listing, its inquiries and saves?">
+                  data-confirm="Remove @h.Name?" data-danger="yes" data-accept="Remove listing"
+                  data-description="The hostel will disappear from search and saved lists. Existing conversations will stay available as read-only.">
                 <input type="hidden" name="id" value="@h.Id" />
-                <button type="submit" class="btn-outline-riq delete-button" data-id="@h.Id">Delete</button>
+                <button type="submit" class="btn-outline-riq delete-button" data-id="@h.Id">Remove</button>
             </form>
         </article>
     }
 </div>
 <div class="riq-box">
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-        <h2 class="h5 fw-bold mb-0">Recent inquiries</h2>
+        <h2 class="h5 fw-bold mb-0">Recent conversations</h2>
         <a asp-action="Messages" class="small">View all (@inquiries.Count)</a>
     </div>
     @if (!inquiries.Any()) { <p class="text-secondary small mb-0 mt-3">No student inquiries yet.</p> }
     @foreach (var item in inquiries.Take(4))
     {
         <a asp-action="Messages" asp-route-id="@item.Id" class="inquiry-preview">
+            @if (item.Unread > 0) { <span class="red-count float-end">@item.Unread</span> }
             <strong>@item.StudentName</strong> · @item.HostelName
-            <span class="text-truncate d-block text-secondary">@item.Message</span>
+            <span class="text-truncate d-block text-secondary">@(item.Mine ? "You: " : "")@item.Message</span>
         </a>
     }
 </div>

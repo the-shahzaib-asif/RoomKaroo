@@ -40,7 +40,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
     {
         using var conn = connections.Create();
         var sql = "SELECT TOP 3 " + Columns + @" FROM Hostels
-                    WHERE Id <> @ExcludeId
+                    WHERE IsArchived=0 AND Id <> @ExcludeId
                     ORDER BY CASE WHEN Area = @Area THEN 0 ELSE 1 END, Id DESC";
         return await conn.QueryAsync<Hostel>(sql, new { Area = area, ExcludeId = excludeId });
     }

@@ -15,7 +15,8 @@
             <form method="post" asp-action="DeleteRoommateAjax"
                   data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
                   data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
-                  data-ajax-confirm="Delete your roommate ad?">
+                  data-confirm="Delete your roommate ad?" data-danger="yes" data-accept="Delete ad"
+                  data-description="Students will no longer see this ad. This action cannot be undone.">
                 <input type="hidden" name="id" value="@Model.Id" />
                 <button type="submit" class="btn-outline-riq delete-button" data-id="@Model.Id">Delete my ad</button>
             </form>
