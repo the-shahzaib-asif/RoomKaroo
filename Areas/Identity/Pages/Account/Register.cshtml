@@ -1,0 +1,51 @@
+@page
+@model RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+}
+
+<div class="container mt-5" style="max-width: 460px;">
+    <div class="riq-box p-4">
+        <h1 class="h3 fw-bold mb-1">Create an account</h1>
+        <p class="text-secondary small mb-4">Find a hostel as a student or list your property as an owner.</p>
+        <form id="registerForm" method="post" asp-route-returnUrl="@Model.ReturnUrl">
+            <div asp-validation-summary="ModelOnly" class="small text-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Input.FullName" class="riq-label"></label>
+                <input asp-for="Input.FullName" class="riq-input" autocomplete="name" required maxlength="100" />
+                <span asp-validation-for="Input.FullName" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="riq-label"></label>
+                <input asp-for="Input.Email" class="riq-input" autocomplete="username" required maxlength="150" />
+                <span asp-validation-for="Input.Email" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.UserRole" class="riq-label"></label>
+                <select asp-for="Input.UserRole" class="riq-input">
+                    <option value="Finder">Student (Finder)</option>
+                    <option value="Lister">Hostel owner (Lister)</option>
+                </select>
+                <span asp-validation-for="Input.UserRole" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.Password" class="riq-label"></label>
+                <input asp-for="Input.Password" class="riq-input" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters" />
+                <span asp-validation-for="Input.Password" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.ConfirmPassword" class="riq-label"></label>
+                <input asp-for="Input.ConfirmPassword" class="riq-input" autocomplete="new-password" required />
+                <span asp-validation-for="Input.ConfirmPassword" class="text-danger small"></span>
+            </div>
+            <button id="registerSubmit" type="submit" class="btn-dark-riq w-100 mb-3">Create account</button>
+            <div class="text-center small text-secondary">
+                Already registered? <a asp-page="./Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

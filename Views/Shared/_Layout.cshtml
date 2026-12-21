@@ -1,8 +1,5 @@
-@using Microsoft.AspNetCore.Identity
-@inject UserManager<ApplicationUser> Users
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
-    var currentUser = User.Identity?.IsAuthenticated == true ? await Users.GetUserAsync(User) : null;
     bool owner = User.IsInRole("Lister");
     var page = ViewContext.RouteData.Values["action"]?.ToString();
 }
@@ -16,26 +13,15 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body data-save="@Url.Action("ToggleSaveAjax", "Home")">
+<body data-save="@Url.Action("ToggleSaveAjax", "Home", new { area = "" })">
     <header class="riq-nav sticky-top">
         <div class="container nav-frame">
-            <a class="riq-logo" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">Room<span>Karoo</span></a>
+            <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">Room<span>Karoo</span></a>
             <nav aria-label="Main" class="main-links">
-                <partial name="_Navigation" model="page" />
+                <partial name="_Navigation" model="@(page ?? string.Empty)" />
             </nav>
             <div class="account-links">
-                @if (currentUser != null)
-                {
-                    <span class="profile-name" title="@currentUser.FullName">@currentUser.FullName · @(owner ? "Owner" : "Student")</span>
-                    <form method="post" asp-controller="Account" asp-action="Logout">
-                        <button class="btn-outline-riq py-1 px-3">Log out</button>
-                    </form>
-                }
-                else
-                {
-                    <a class="riq-link" asp-controller="Account" asp-action="Login">Login</a>
-                    <a class="btn-dark-riq py-1 px-3" asp-controller="Account" asp-action="Signup">Sign up</a>
-                }
+                <partial name="_LoginPartial" />
             </div>
         </div>
     </header>
@@ -46,7 +32,7 @@
     <footer class="rq-footer">
         <div class="container footer-row">
             <span>© @DateTime.Now.Year RoomKaroo</span>
-            <nav aria-label="Footer"><partial name="_Navigation" model="page" /></nav>
+            <nav aria-label="Footer"><partial name="_Navigation" model="@(page ?? string.Empty)" /></nav>
             @if (ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && page != "Error")
             {
                 <span id="liveStatus" data-hub="@Url.Content("~/hubs/room")" aria-live="polite">Connecting…</span>

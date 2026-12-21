@@ -80,7 +80,7 @@
                 }
                 else if (User.Identity?.IsAuthenticated != true)
                 {
-                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn-dark-riq w-100">Sign in to inquire</a>
+                    <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Context.Request.Path" class="btn-dark-riq w-100">Sign in to inquire</a>
                 }
                 else if (User.IsInRole("Lister"))
                 {

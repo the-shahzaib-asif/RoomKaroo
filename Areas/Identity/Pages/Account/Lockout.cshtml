@@ -1,0 +1,13 @@
+@page
+@model LockoutModel
+@{
+    ViewData["Title"] = "Sign-in temporarily locked";
+}
+
+<div class="container mt-5" style="max-width: 460px;">
+    <div class="riq-box p-4">
+        <h1 class="h3 fw-bold mb-1">Sign-in temporarily locked</h1>
+        <p class="text-secondary small mb-4">Too many unsuccessful attempts. Wait a few minutes before trying again.</p>
+        <a asp-page="./Login" class="btn-dark-riq">Back to sign in</a>
+    </div>
+</div>

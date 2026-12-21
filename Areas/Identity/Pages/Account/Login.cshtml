@@ -1,0 +1,37 @@
+@page
+@model LoginModel
+@{
+    ViewData["Title"] = "Welcome back";
+}
+
+<div class="container mt-5" style="max-width: 460px;">
+    <div class="riq-box p-4">
+        <h1 class="h3 fw-bold mb-1">Welcome back</h1>
+        <p class="text-secondary small mb-4">Sign in to manage your RoomKaroo account.</p>
+        <form id="account" method="post" asp-route-returnUrl="@Model.ReturnUrl">
+            <div asp-validation-summary="ModelOnly" class="small text-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="Input.Email" class="riq-label"></label>
+                <input asp-for="Input.Email" class="riq-input" autocomplete="username" required />
+                <span asp-validation-for="Input.Email" class="text-danger small"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Input.Password" class="riq-label"></label>
+                <input asp-for="Input.Password" class="riq-input" autocomplete="current-password" required />
+                <span asp-validation-for="Input.Password" class="text-danger small"></span>
+            </div>
+            <label class="d-flex align-items-center gap-2 mb-3 small">
+                <input asp-for="Input.RememberMe" class="form-check-input mt-0" />
+                @Html.DisplayNameFor(m => m.Input.RememberMe)
+            </label>
+            <button id="login-submit" type="submit" class="btn-dark-riq w-100 mb-3">Sign in</button>
+            <div class="text-center small text-secondary">
+                New here? <a asp-page="./Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,17 @@
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+
+@if (SignInManager.IsSignedIn(User))
+{
+    var account = await UserManager.GetUserAsync(User);
+    <span class="profile-name" title="@account?.FullName">@account?.FullName · @(User.IsInRole("Lister") ? "Owner" : "Student")</span>
+    <form method="post" asp-area="Identity" asp-page="/Account/Logout">
+        <button type="submit" class="btn-outline-riq py-1 px-3">Log out</button>
+    </form>
+}
+else
+{
+    <a class="riq-link" asp-area="Identity" asp-page="/Account/Login">Login</a>
+    <a class="btn-dark-riq py-1 px-3" asp-area="Identity" asp-page="/Account/Register">Sign up</a>
+}

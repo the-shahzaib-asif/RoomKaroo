@@ -12,5 +12,5 @@
 }
 @foreach (var link in links)
 {
-    <a class="riq-link" asp-controller="Home" asp-action="@link.Action" aria-current="@(Model == link.Action ? "page" : null)">@link.Text</a>
+    <a class="riq-link" asp-area="" asp-controller="Home" asp-action="@link.Action" aria-current="@(Model == link.Action ? "page" : null)">@link.Text</a>
 }

@@ -3,11 +3,10 @@
     ViewData["Title"] = "Home";
 }
 
-
 <div class="container mt-5">
     <div class="riq-box hero mb-4 text-center">
         <span class="riq-tag mb-3 d-inline-block">Student Housing in Lahore</span>
-        <h1 class="fw-bold mb-3" >
+        <h1 class="fw-bold mb-3">
             Find a hostel near campus.
         </h1>
         <p class="text-secondary mx-auto mb-4" style="max-width: 560px;">
@@ -21,7 +20,7 @@
             }
             else
             {
-                <a asp-controller="Account" asp-action="Signup" asp-route-userRole="Lister" class="btn-outline-riq px-4 py-2">List your hostel</a>
+                <a asp-area="Identity" asp-page="/Account/Register" asp-route-userRole="Lister" class="btn-outline-riq px-4 py-2">List your hostel</a>
             }
         </div>
     </div>

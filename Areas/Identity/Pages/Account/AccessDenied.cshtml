@@ -1,0 +1,13 @@
+@page
+@model AccessDeniedModel
+@{
+    ViewData["Title"] = "Access denied";
+}
+
+<div class="container mt-5" style="max-width: 460px;">
+    <div class="riq-box p-4">
+        <h1 class="h3 fw-bold mb-1">Access denied</h1>
+        <p class="text-secondary small mb-4">This page is unavailable for your account type.</p>
+        <a asp-area="" asp-controller="Home" asp-action="Index" class="btn-dark-riq">Back to home</a>
+    </div>
+</div>

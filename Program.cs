@@ -10,14 +10,14 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddRazorPages();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<RoomUpdates>();
 
-// 1. Database Context for Customized Identity
+// Identity stores use EF Core. Application queries use Dapper.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// 2. Customized ASP.NET Core Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
     options.User.RequireUniqueEmail = true;
@@ -34,8 +34,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     // A fresh cookie issues Identity roles for accounts created before the upgrade.
     options.Cookie.Name = "RoomKaroo.Identity.v2";
-    options.LoginPath = "/Account/Login";
-    options.AccessDeniedPath = "/Account/AccessDenied";
+    options.LoginPath = "/Identity/Account/Login";
+    options.AccessDeniedPath = "/Identity/Account/AccessDenied";
     options.Events.OnRedirectToLogin = context => RedirectOrStatus(context, 401);
     options.Events.OnRedirectToAccessDenied = context => RedirectOrStatus(context, 403);
 });
@@ -44,7 +44,6 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("PublishHostel", policy => policy.RequireRole("Lister")
         .RequireClaim("permission", "hostel.publish")));
 
-// 3. Dependency Injection (D.I) for 4 Dapper Repositories
 builder.Services.AddScoped<IHostelRepository, HostelRepository>();
 builder.Services.AddScoped<IRoommateRepository, RoommateRepository>();
 builder.Services.AddScoped<ISavedHostelRepository, SavedHostelRepository>();
@@ -70,6 +69,14 @@ app.UseAuthentication(); // Identity Authentication
 app.UseAuthorization();
 
 app.MapHub<RoomHub>("/hubs/room", options => options.CloseOnAuthenticationExpiration = true);
+
+app.MapRazorPages();
+
+// Bookmarks from the previous MVC pages still lead to the Identity area.
+app.MapGet("/Account/Login", (HttpRequest request) =>
+    Results.LocalRedirect($"{request.PathBase}/Identity/Account/Login{request.QueryString}"));
+app.MapGet("/Account/Signup", (HttpRequest request) =>
+    Results.LocalRedirect($"{request.PathBase}/Identity/Account/Register{request.QueryString}"));
 
 app.MapControllerRoute(
     name: "default",
