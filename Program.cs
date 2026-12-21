@@ -13,6 +13,7 @@ builder.Services.AddControllersWithViews(options =>
 builder.Services.AddRazorPages();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<RoomUpdates>();
+builder.Services.AddScoped<ActivityRepository>();
 
 // Identity stores use EF Core. Application queries use Dapper.
 var sqlServer = builder.Configuration.GetConnectionString("DefaultConnection")
@@ -68,6 +69,20 @@ app.UseRouting();
 
 app.UseAuthentication(); // Identity Authentication
 app.UseAuthorization();
+
+// WebSocket upgrades do not use CORS preflights. This UI and its hub share an origin.
+app.UseWhen(context => context.Request.Path.StartsWithSegments("/hubs/room"), branch =>
+    branch.Use(async (context, next) =>
+    {
+        var request = context.Request;
+        if (request.Headers.TryGetValue("Origin", out var origin) &&
+            !string.Equals(origin, $"{request.Scheme}://{request.Host}", StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        await next();
+    }));
 
 app.MapHub<RoomHub>("/hubs/room", options => options.CloseOnAuthenticationExpiration = true);
 

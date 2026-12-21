@@ -86,18 +86,18 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
             return BadRequest(new { message = "Enter a question of up to 500 characters." });
         var student = await users.GetUserAsync(User);
         if (student == null) return Unauthorized();
-        var ownerId = await inquiries.AddAsync(new Inquiry {
+        var thread = await inquiries.AddAsync(new Inquiry {
             HostelId = hostelId, StudentId = student.Id, StudentName = student.FullName, Message = message
         });
-        if (ownerId == null) return NotFound(new { message = "Owner unavailable for this listing." });
-        await updates.InquiriesAsync(ownerId, student.Id);
-        return Json(new { success = true });
+        if (thread == null) return NotFound(new { message = "Owner unavailable for this listing." });
+        await updates.InquiriesAsync(thread.OwnerId, student.Id, thread.Id);
+        return Json(new { success = true, url = Url.Action(nameof(Messages), new { id = thread.Id }) });
     }
 
     [Authorize(Roles = "Lister")]
     public async Task<IActionResult> ListerDashboard()
     {
-        ViewBag.Inquiries = (await inquiries.GetByOwnerAsync(UserId)).ToList();
+        ViewBag.Inquiries = await inquiries.GetThreadsAsync(UserId, owner: true);
         var listings = (await hostels.GetByOwnerAsync(UserId)).ToList();
         return IsAjax ? PartialView("_OwnerPanel", listings) : View(listings);
     }
@@ -121,7 +121,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
             Price = input.Price, Facilities = input.Facilities.Trim(), AvailableBeds = input.AvailableBeds,
             Address = input.Address?.Trim() ?? "", Description = input.Description?.Trim() ?? ""
         });
-        await updates.ListingsAsync();
+        await Task.WhenAll(updates.ListingsAsync(), updates.ActivityAsync(owner.Id));
         return Json(new { success = true, id });
     }
 
@@ -168,10 +168,21 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     }
 
     [Authorize(Roles = "Finder,Lister")]
-    public async Task<IActionResult> Messages()
+    [HttpGet]
+    public async Task<IActionResult> Messages(int? id, int take = 50)
     {
-        var items = IsOwner ? await inquiries.GetByOwnerAsync(UserId) : await inquiries.GetByStudentAsync(UserId);
-        return IsAjax ? PartialView("_Inbox", items.ToList()) : View(items.ToList());
+        if (!ModelState.IsValid || take < 1) return BadRequest();
+        var threads = await inquiries.GetThreadsAsync(UserId, IsOwner);
+        var active = id.HasValue ? threads.Find(t => t.Id == id) : threads.FirstOrDefault();
+        if (id.HasValue && active == null) return NotFound();
+        take = Math.Min(take, 5000);
+        var history = active == null ? new List<ChatMessage>()
+            : await inquiries.GetHistoryAsync(active.Id, UserId, take + 1);
+        var hasOlder = history.Count > take;
+        if (hasOlder) history.RemoveAt(take);
+        history.Reverse();
+        var inbox = new Inbox(threads, active, history, hasOlder);
+        return IsAjax ? PartialView("_Inbox", inbox) : View(inbox);
     }
 
     [AllowAnonymous]

@@ -11,6 +11,10 @@ namespace RoomIQ.Models
         public string? StudentId { get; set; }
         public string OwnerName { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
+        public int Unread { get; set; }
+        public bool IsClosed { get; set; }
+        public bool Archived { get; set; }
+        public bool Mine { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.Now;
     }
 }
