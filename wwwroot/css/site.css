@@ -77,9 +77,6 @@ button:disabled { opacity: .6; cursor: wait; }
 .footer-row > :last-child { justify-self: end; }
 .rq-footer .riq-link { color: #eee; padding: .45rem .7rem; font-size: .82rem; font-weight: 500; }
 .rq-footer .riq-link:hover { color: white; background: #3b3b3d; }
-#liveStatus { display: inline-flex; align-items: center; gap: .45rem; }
-#liveStatus::before { content: ""; width: .5rem; height: .5rem; background: #999; border-radius: 50%; }
-#liveStatus.online::before { background: #fff; }
 
 /* Common forms and actions */
 .riq-box, .riq-card {
@@ -285,9 +282,6 @@ dialog p { color: var(--text-muted); font-size: .93rem; }
 /* Mailbox. The composer remains outside the live partial to preserve drafts and focus. */
 .chat-page .page-heading { margin-bottom: 1rem; }
 .chat-page .page-heading h1 { margin: 0; }
-.connection-note { font-size: .82rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: .4rem; }
-.connection-note::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #aaa; }
-.connection-note.online::before { background: #222; }
 .inbox-grid {
     height: clamp(25rem, calc(100dvh - 15rem), 54rem); display: grid; overflow: hidden;
     grid-template-columns: minmax(17.5rem, 31%) minmax(0, 1fr);

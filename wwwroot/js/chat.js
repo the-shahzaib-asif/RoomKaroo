@@ -11,10 +11,16 @@
 
     function controls() {
         button.disabled = !Room.online || pending || !input.value.trim();
-        status.textContent = Room.online ? "Connected" : "Connecting…";
-        status.classList.toggle("online", !!Room.online);
     }
+    let offlineWarning = setTimeout(() => status.hidden = false, 6000);
     Room.connectionChanged = online => {
+        if (online) {
+            clearTimeout(offlineWarning);
+            status.hidden = true;
+        } else if (status.hidden) {
+            clearTimeout(offlineWarning);
+            offlineWarning = setTimeout(() => status.hidden = false, 1500);
+        }
         controls();
         if (!online) lastRead = 0;
     };

@@ -41,14 +41,7 @@
         <div class="container footer-row">
             <span>© @DateTime.Now.Year RoomKaroo</span>
             <nav aria-label="Footer"><partial name="_Navigation" model="page" /></nav>
-            @if (live)
-            {
-                <span id="liveStatus" data-hub="@Url.Content("~/hubs/room")" aria-live="polite">Connecting…</span>
-            }
-            else
-            {
-                <span>Lahore, Pakistan</span>
-            }
+            <span>Lahore, Pakistan</span>
         </div>
     </footer>
     <div id="feedback" class="riq-notice" role="status" hidden></div>
@@ -73,7 +66,7 @@
         {
             <script src="~/js/chat.js" asp-append-version="true"></script>
         }
-        <script src="~/js/live.js" asp-append-version="true"></script>
+        <script data-hub="@Url.Content("~/hubs/room")" src="~/js/live.js" asp-append-version="true"></script>
     }
     @await RenderSectionAsync("Scripts", required: false)
 </body>

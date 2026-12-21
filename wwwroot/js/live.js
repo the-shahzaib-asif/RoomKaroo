@@ -1,8 +1,8 @@
 (() => {
-    const status = document.getElementById("liveStatus");
-    if (!status || !window.signalR) return;
+    const url = document.currentScript.dataset.hub;
+    if (!url || !window.signalR) return;
     const connection = new signalR.HubConnectionBuilder()
-        .withUrl(status.dataset.hub)
+        .withUrl(url)
         .withAutomaticReconnect()
         .build();
     const bell = document.getElementById("bell");
@@ -101,8 +101,6 @@
 
     function state(online) {
         Room.online = online;
-        status.textContent = online ? "Live" : "Connecting…";
-        status.classList.toggle("online", online);
         Room.connectionChanged?.(online);
         if (online) {
             sync();

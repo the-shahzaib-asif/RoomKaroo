@@ -4,7 +4,7 @@
     bool explicitThread = Context.Request.RouteValues["id"] != null || Context.Request.Query.ContainsKey("id");
 }
 <div class="container chat-page">
-    <div class="page-heading"><h1>Messages</h1><span class="connection-note" role="status" id="chatState">Connecting…</span></div>
+    <div class="page-heading"><h1>Messages</h1><span class="small text-secondary" role="status" id="chatState" hidden>Connection lost. Retrying…</span></div>
     <form hidden id="refreshPanel" action="@Url.Action("Messages", new { id = "" })" method="get"
           data-ajax="true" data-ajax-method="GET" data-ajax-update="#threadContent"
           data-ajax-success="Room.history" data-ajax-begin="Room.begin" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
