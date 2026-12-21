@@ -28,6 +28,20 @@ namespace RoomIQ.Repositories
             return await conn.QueryAsync<Inquiry>(sql, new { OwnerEmail = ownerEmail });
         }
 
+        public async Task<IEnumerable<Inquiry>> GetByPhoneAsync(string phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone))
+                return new List<Inquiry>();
+
+            using var conn = new SqlConnection(_connectionString);
+            var sql = @"SELECT i.Id, i.HostelId, h.Name AS HostelName, i.StudentName, i.Phone, i.Message, i.CreatedAt
+                        FROM Inquiries i
+                        LEFT JOIN Hostels h ON i.HostelId = h.Id
+                        WHERE i.Phone = @Phone
+                        ORDER BY i.Id DESC";
+            return await conn.QueryAsync<Inquiry>(sql, new { Phone = phone });
+        }
+
         public async Task<int> AddAsync(Inquiry inquiry)
         {
             using var conn = new SqlConnection(_connectionString);

@@ -184,6 +184,23 @@ namespace RoomIQ.Controllers
             return Json(new { success = true, data = post });
         }
 
+        [Authorize]
+        public async Task<IActionResult> Messages()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null) return RedirectToAction("Index");
+
+            ViewBag.Role = user.UserRole;
+            ViewBag.UserName = user.FullName;
+
+            if (user.UserRole == "Lister")
+                ViewBag.Conversations = (await _inquiryRepo.GetByOwnerAsync(user.Email ?? "")).ToList();
+            else
+                ViewBag.Conversations = (await _inquiryRepo.GetByPhoneAsync(user.WhatsAppNumber)).ToList();
+
+            return View();
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error(int? statusCode)
         {
