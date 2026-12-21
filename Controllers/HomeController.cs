@@ -32,7 +32,14 @@ namespace RoomIQ.Controllers
             _userManager = userManager;
         }
 
-        private string CurrentEmail => User.Identity?.Name ?? string.Empty;
+        /// <summary>Normalized email of the signed-in user. Safer than User.Identity.Name
+        /// because legacy accounts may have a UserName that is not the email.</summary>
+        private async Task<string> CurrentEmailAsync()
+        {
+            if (User.Identity?.IsAuthenticated != true) return string.Empty;
+            var user = await _userManager.GetUserAsync(User);
+            return user?.Email ?? User.Identity?.Name ?? string.Empty;
+        }
 
         private async Task<string?> GetCurrentUserRoleAsync()
         {
@@ -61,7 +68,7 @@ namespace RoomIQ.Controllers
             var canSave = await IsRoleAsync("Finder");
             ViewBag.CanSave = canSave;
             ViewBag.SavedIds = canSave
-                ? (await _savedRepo.GetSavedIdsByUserAsync(CurrentEmail)).ToList()
+                ? (await _savedRepo.GetSavedIdsByUserAsync(await CurrentEmailAsync())).ToList()
                 : new List<int>();
             return View(hostels.ToList());
         }
@@ -73,7 +80,7 @@ namespace RoomIQ.Controllers
 
             var canSave = await IsRoleAsync("Finder");
             var savedIds = canSave
-                ? (await _savedRepo.GetSavedIdsByUserAsync(CurrentEmail)).ToList()
+                ? (await _savedRepo.GetSavedIdsByUserAsync(await CurrentEmailAsync())).ToList()
                 : new List<int>();
 
             ViewBag.CanSave = canSave;
@@ -95,7 +102,7 @@ namespace RoomIQ.Controllers
             if (!await IsRoleAsync("Finder"))
                 return StatusCode(403, new { message = "Log in with a student account to save hostels." });
 
-            var isSaved = await _savedRepo.ToggleSaveAsync(CurrentEmail, hostelId);
+            var isSaved = await _savedRepo.ToggleSaveAsync(await CurrentEmailAsync(), hostelId);
             return Json(new { saved = isSaved });
         }
 
@@ -118,8 +125,9 @@ namespace RoomIQ.Controllers
             if (!await IsRoleAsync("Lister"))
                 return Forbid();
 
-            ViewBag.Inquiries = (await _inquiryRepo.GetByOwnerAsync(CurrentEmail)).ToList();
-            var hostels = await _hostelRepo.GetByOwnerAsync(CurrentEmail);
+            var email = await CurrentEmailAsync();
+            ViewBag.Inquiries = (await _inquiryRepo.GetByOwnerAsync(email)).ToList();
+            var hostels = await _hostelRepo.GetByOwnerAsync(email);
             return View(hostels.ToList());
         }
 
@@ -132,7 +140,10 @@ namespace RoomIQ.Controllers
             if (string.IsNullOrWhiteSpace(hostel.Name) || hostel.Price <= 0 || string.IsNullOrWhiteSpace(hostel.WhatsApp))
                 return BadRequest(new { message = "Hostel name, rent and WhatsApp number are required." });
 
-            hostel.OwnerEmail = CurrentEmail;
+            if (hostel.WhatsApp.Any(c => !char.IsDigit(c)))
+                return BadRequest(new { message = "WhatsApp number must contain digits only, for example 923001234567." });
+
+            hostel.OwnerEmail = await CurrentEmailAsync();
             hostel.Id = await _hostelRepo.AddAsync(hostel);
             return Json(new { success = true, data = hostel });
         }
@@ -143,7 +154,7 @@ namespace RoomIQ.Controllers
             if (!await IsRoleAsync("Lister"))
                 return StatusCode(403, new { message = "Only hostel owner accounts can delete listings." });
 
-            var deleted = await _hostelRepo.DeleteAsync(id, CurrentEmail);
+            var deleted = await _hostelRepo.DeleteAsync(id, await CurrentEmailAsync());
             return Json(new { success = deleted });
         }
 
@@ -165,6 +176,9 @@ namespace RoomIQ.Controllers
 
             if (string.IsNullOrWhiteSpace(post.StudentName) || string.IsNullOrWhiteSpace(post.WhatsApp) || post.Budget <= 0)
                 return BadRequest(new { message = "Name, WhatsApp number and a budget above 0 are required." });
+
+            if (post.WhatsApp.Any(c => !char.IsDigit(c)))
+                return BadRequest(new { message = "WhatsApp number must contain digits only, for example 923001234567." });
 
             post.Id = await _roommateRepo.AddAsync(post);
             return Json(new { success = true, data = post });
