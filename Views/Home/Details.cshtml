@@ -3,12 +3,11 @@
     ViewData["Title"] = Model.Name;
     var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
     var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
-    var mapUrl = $"https://www.google.com/maps/search/?api=1&query={System.Net.WebUtility.UrlEncode(Model.Address)}";
 }
 
 <div class="container mt-4">
     <div class="mb-3">
-        <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "Owner dashboard" : "All hostels")</a>
+        <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "My listings" : "All hostels")</a>
     </div>
 
     <div class="row g-4">
@@ -22,6 +21,17 @@
                         <partial name="_SaveHostel" model="Model" />
                     }
                 </div>
+                @if (Model.PhotoCount > 1)
+                {
+                    <div class="gallery-thumbs" aria-label="Hostel photos">
+                        @for (int i = 0; i < Model.PhotoCount; i++)
+                        {
+                            <button type="button" aria-label="Show photo @(i+1) of @Model.PhotoCount" aria-pressed="@(i == 0 ? "true" : "false")">
+                                <img src="@Url.Action("Photo", new { id = Model.Id, position = i })" alt="" />
+                            </button>
+                        }
+                    </div>
+                }
                 <div class="p-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                         <div class="d-flex flex-wrap gap-2">
@@ -34,11 +44,10 @@
                     <h1 class="h2 fw-bold mb-1">@Model.Name</h1>
                     <div class="d-flex flex-wrap align-items-center gap-3 text-secondary small mb-4">
                         <span>@Model.Address</span>
-                        <a href="@mapUrl" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-medium">View on Google Maps ↗</a>
                     </div>
 
                     <h6 class="riq-label mb-2">About this hostel</h6>
-                    <p class="mb-4" style="line-height: 1.65;">@Model.Description</p>
+                    <p class="listing-description mb-4">@Model.Description</p>
 
                     <h6 class="riq-label mb-2">Facilities</h6>
                     <div class="d-flex flex-wrap gap-2">
@@ -84,7 +93,7 @@
                 }
                 else if (User.IsInRole("Lister"))
                 {
-                    <a asp-action="ListerDashboard" class="btn-outline-riq w-100 text-center">Owner dashboard</a>
+                    <a asp-action="ListerDashboard" class="btn-outline-riq w-100 text-center">My listings</a>
                 }
                 else
                 {

@@ -1,0 +1,95 @@
+@{
+    ViewData["Title"] = "List a hostel";
+    var amenities = new[] { "Wi-Fi", "Meals", "AC", "Laundry", "Attached bath", "Study room", "Security", "Parking" };
+}
+<div class="container listing-page">
+    <a class="small text-secondary text-decoration-none" asp-action="ListerDashboard">← My listings</a>
+    <div class="page-heading mt-3">
+        <div>
+            <h1>List a hostel</h1>
+            <p>Give students the details they need to plan a visit.</p>
+        </div>
+    </div>
+    <section class="riq-box published-result" id="publishedListing" tabindex="-1" hidden>
+        <h2 class="h4 fw-bold">Hostel listed successfully</h2>
+        <p class="text-secondary" id="publishedName"></p>
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn-dark-riq" id="viewPublished">View listing</a>
+            <a class="btn-outline-riq" asp-action="ListerDashboard">My listings</a>
+            <button class="link-button" id="anotherHostel" type="button">Add another hostel</button>
+        </div>
+    </section>
+    <form id="addHostelForm" asp-action="AddHostelAjax" enctype="multipart/form-data" method="post"
+          data-operation="published" class="listing-editor">
+        <section class="riq-box">
+            <h2>Hostel details</h2>
+            <div class="field-pair">
+                <div class="span-all">
+                    <label class="riq-label" for="hName">Hostel name</label>
+                    <input class="riq-input" id="hName" name="Name" placeholder="e.g. Campus Residency" maxlength="150" required />
+                </div>
+                <div>
+                    <label class="riq-label" for="hArea">Area in Lahore</label>
+                    <input class="riq-input" id="hArea" list="areas" name="Area" maxlength="100" required placeholder="Type or select an area" />
+                    <datalist id="areas"><partial name="_AreaOptions" /></datalist>
+                </div>
+                <div>
+                    <label class="riq-label" for="hGender">Hostel type</label>
+                    <select id="hGender" name="Gender" class="riq-input"><option>Boys</option><option>Girls</option></select>
+                </div>
+                <div class="span-all">
+                    <label for="hAddress" class="riq-label">Street address <span>(optional)</span></label>
+                    <input class="riq-input" id="hAddress" name="Address" maxlength="250" placeholder="House number, street and nearby landmark" />
+                </div>
+                <div>
+                    <label for="hPrice" class="riq-label">Monthly rent (PKR)</label>
+                    <input class="riq-input" id="hPrice" name="Price" type="number" min="1" max="2147483647" placeholder="18000" required />
+                </div>
+                <div>
+                    <label for="hBeds" class="riq-label">Available beds</label>
+                    <input class="riq-input" id="hBeds" name="AvailableBeds" type="number" min="1" max="10000" value="1" required />
+                </div>
+                <div class="span-all">
+                    <label for="hDescription" class="riq-label">Description <span>(optional)</span></label>
+                    <textarea class="riq-input" id="hDescription" name="Description" rows="5" maxlength="600"
+                              placeholder="Describe the rooms, nearby campuses, meal times and house rules."></textarea>
+                </div>
+            </div>
+        </section>
+        <div class="listing-extras">
+            <section class="riq-box">
+                <h2>Photos</h2>
+                <p class="small text-secondary">Add up to 6 JPG, PNG or WebP photos, 4 MB each. The first is your cover.</p>
+                <label class="photo-picker">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 8V5a2 2 0 0 1 2-2h9M3 8v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8M3 17l6-6 5 5 3-3 4 4M19 2v6m-3-3h6"/>
+                    </svg>
+                    <span>Add photos</span>
+                    <input id="hPhotos" name="Photos" type="file" multiple accept="image/jpeg,image/png,image/webp" />
+                </label>
+                <div id="photoPreview" class="photo-preview"></div>
+                <p id="photoError" class="small text-danger mb-0" role="alert"></p>
+            </section>
+            <section class="riq-box">
+                <h2>Amenities</h2>
+                <p class="small text-secondary">Select what’s included or add your own.</p>
+                <div class="amenity-options">
+                    @foreach (var item in amenities)
+                    {
+                        <label><input type="checkbox" name="Amenities" value="@item" />@item</label>
+                    }
+                </div>
+                <label for="hFacilities" class="riq-label">Other amenities</label>
+                <input id="hFacilities" name="Facilities" maxlength="300" class="riq-input" placeholder="e.g. Generator, rooftop, gym" />
+            </section>
+        </div>
+        <div class="editor-actions">
+            <a asp-action="ListerDashboard" class="btn-outline-riq">Cancel</a>
+            <button type="submit" class="btn-dark-riq">Publish listing</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/listing.js" asp-append-version="true"></script>
+}

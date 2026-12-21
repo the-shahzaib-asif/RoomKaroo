@@ -1,7 +1,11 @@
 @model string
 @{
     var links = new List<(string Action, string Text)>();
-    if (User.IsInRole("Lister")) links.Add(("ListerDashboard", "Dashboard"));
+    if (User.IsInRole("Lister"))
+    {
+        links.Add(("ListerDashboard", "My listings"));
+        links.Add(("ListHostel", "List a hostel"));
+    }
     else
     {
         links.Add(("Index", "Home"));
@@ -11,5 +15,5 @@
 }
 @foreach (var link in links)
 {
-    <a class="riq-link" asp-area="" asp-controller="Home" asp-action="@link.Action" aria-current="@(Model == link.Action ? "page" : null)">@link.Text</a>
+    <a class="riq-link" asp-area="" asp-controller="Home" asp-action="@link.Action" asp-route-id="" aria-current="@(Model == link.Action ? "page" : null)">@link.Text</a>
 }

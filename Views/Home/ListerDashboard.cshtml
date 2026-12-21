@@ -1,68 +1,20 @@
-@model List<RoomIQ.Models.Hostel>
+@model List<Hostel>
 @{
-    ViewData["Title"] = "Owner Dashboard";
+    ViewData["Title"] = "My listings";
 }
-
-<div class="container mt-5">
+<div class="container">
     <div class="page-heading">
         <div>
-            <h1>Owner dashboard</h1>
-            <p>Publish a hostel and respond to student inquiries.</p>
+            <h1>My listings</h1>
+            <p>Manage your hostels and reply to student inquiries.</p>
         </div>
-        <a href="#publish" class="btn-dark-riq d-lg-none">Add a hostel</a>
+        <a asp-action="ListHostel" class="btn-dark-riq">
+            <svg class="line-icon me-2" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg>
+            List a hostel
+        </a>
     </div>
-    <div class="row g-4">
-        <div class="col-lg-5 col-xl-4 order-2 order-lg-1" id="publish">
-            <div class="riq-box">
-                <h2 class="h5 fw-bold mb-3">Add a new hostel</h2>
-                <form id="addHostelForm" asp-action="AddHostelAjax" method="post"
-                      data-operation="published">
-                    <div class="mb-3">
-                        <label for="hName" class="riq-label">Hostel name</label>
-                        <input id="hName" name="Name" maxlength="150" class="riq-input" required />
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label for="hArea" class="riq-label">Area</label>
-                            <select id="hArea" name="Area" class="riq-input"><partial name="_AreaOptions" /></select>
-                        </div>
-                        <div class="col-6">
-                            <label for="hGender" class="riq-label">Gender</label>
-                            <select id="hGender" name="Gender" class="riq-input">
-                                <option>Boys</option>
-                                <option>Girls</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row g-2 mb-3">
-                        <div class="col-6">
-                            <label for="hPrice" class="riq-label">Rent (PKR/mo)</label>
-                            <input id="hPrice" name="Price" type="number" min="1" max="2147483647" class="riq-input" required />
-                        </div>
-                        <div class="col-6">
-                            <label for="hBeds" class="riq-label">Available beds</label>
-                            <input id="hBeds" name="AvailableBeds" max="10000" required type="number" min="0" class="riq-input" value="2" />
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="hAddress" class="riq-label">Street address (optional)</label>
-                        <input id="hAddress" name="Address" maxlength="250" class="riq-input" placeholder="Street and landmark" />
-                    </div>
-                    <div class="mb-3">
-                        <label for="hFacilities" class="riq-label">Facilities</label>
-                        <input id="hFacilities" name="Facilities" maxlength="300" class="riq-input" placeholder="Wi-Fi, meals, AC" required />
-                    </div>
-                    <div class="mb-3">
-                        <label for="hDescription" class="riq-label">Description (optional)</label>
-                        <textarea id="hDescription" name="Description" maxlength="600" rows="2" class="riq-input" placeholder="Rooms, meals, house rules"></textarea>
-                    </div>
-                    <button class="btn-dark-riq w-100">Publish listing</button>
-                </form>
-            </div>
-        </div>
-        <div class="col-lg-7 col-xl-8 order-1 order-lg-2" id="ownerPanel" data-refresh="ListingsChanged InquiriesChanged">
-            <partial name="_OwnerPanel" model="Model" />
-        </div>
+    <div id="ownerPanel" data-refresh="ListingsChanged InquiriesChanged">
+        <partial name="_OwnerPanel" model="Model" />
     </div>
     <partial name="_LivePanel" model="@("ownerPanel")" />
 </div>

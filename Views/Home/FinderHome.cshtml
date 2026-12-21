@@ -20,7 +20,7 @@
             </div>
             <div>
                 <label for="filterArea" class="riq-label">Area</label>
-                <select id="filterArea" name="area" class="riq-input">
+                <select id="filterArea" data-areas="@Url.Action("AreasAjax")" name="area" class="riq-input">
                     <option value="All">All areas</option>
                     <partial name="_AreaOptions" />
                 </select>

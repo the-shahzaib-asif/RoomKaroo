@@ -1,13 +1,16 @@
 @model Hostel
 @{
     // Earlier releases assigned the same stock image to every new listing.
-    var hasPhoto = !string.IsNullOrWhiteSpace(Model.ImageUrl)
-        && !Model.ImageUrl.StartsWith("https://images.unsplash.com/photo-1555854877-bab0e564b8d5", StringComparison.OrdinalIgnoreCase);
+    var src = Model.PhotoCount > 0
+        ? Url.Action("Photo", "Home", new { id = Model.Id, position = 0 })
+        : Model.ImageUrl;
+    var hasPhoto = !string.IsNullOrWhiteSpace(src)
+        && !src.StartsWith("https://images.unsplash.com/photo-1555854877-bab0e564b8d5", StringComparison.OrdinalIgnoreCase);
 }
 <div class="listing-media">
     @if (hasPhoto)
     {
-        <img src="@Model.ImageUrl" alt="@Model.Name" loading="lazy" />
+        <img src="@src" alt="@Model.Name" loading="lazy" />
     }
     else
     {

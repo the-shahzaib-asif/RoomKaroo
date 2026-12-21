@@ -59,7 +59,10 @@
             const price = document.getElementById("filterPrice");
             const valid = price.checkValidity();
             document.getElementById("filterAlert").textContent = valid ? "" : "Enter a positive whole number for rent.";
-            if (!valid) return;
+            if (!valid) {
+                target.removeAttribute("aria-busy");
+                return;
+            }
             url.searchParams.set("search", document.getElementById("searchBox").value.trim());
             url.searchParams.set("area", document.getElementById("filterArea").value);
             url.searchParams.set("gender", filters.querySelector("input[name=gender]:checked").value);
@@ -124,10 +127,13 @@
                     document.getElementById("openChat").href = result.url;
                     break;
                 case "published":
-                    form.reset();
-                    if (form.id === "roommateForm") notify("Roommate ad published.");
-                    else if (!Room.online) notify("Hostel listed successfully.");
-                    refresh();
+                    if (form.id === "addHostelForm") {
+                        form.dispatchEvent(new CustomEvent("listing:published", { detail: result }));
+                    } else {
+                        form.reset();
+                        notify("Roommate ad published.");
+                        refresh();
+                    }
                     break;
                 case "removed":
                     notify(form.closest("#ownerPanel") ? "Listing removed. Your conversations are still available." : "Ad deleted.");
@@ -159,7 +165,39 @@
     document.getElementById("inqMsg")?.addEventListener("input", () => {
         document.getElementById("inqFeedback").textContent = "";
     });
+    document.querySelector(".gallery-thumbs")?.addEventListener("click", event => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const cover = document.querySelector(".detail-photo .listing-media img");
+        if (!cover) return;
+        cover.src = button.querySelector("img").src;
+        for (const thumb of button.parentElement.children) thumb.setAttribute("aria-pressed", String(thumb === button));
+    });
+
+    let areaRequest;
+    async function refreshAreas() {
+        const area = document.getElementById("filterArea");
+        areaRequest?.abort();
+        areaRequest = new AbortController();
+        try {
+            const response = await fetch(area.dataset.areas, { headers, signal: areaRequest.signal });
+            if (!response.ok) return;
+            const options = await response.text();
+            const previous = area.value;
+            area.replaceChildren(new Option("All areas", "All"));
+            area.insertAdjacentHTML("beforeend", options);
+            area.value = previous;
+            if (!area.value) {
+                area.value = "All";
+                refresh();
+            }
+        } catch (error) {
+            if (error.name !== "AbortError") notify("Could not refresh areas.", true);
+        }
+    }
+
     document.addEventListener("room:update", event => {
+        if (filters && (event.detail === "ListingsChanged" || event.detail === "all")) refreshAreas();
         const active = document.querySelector("[data-refresh]");
         if (active && (event.detail === "all" || active.dataset.refresh.split(" ").includes(event.detail))) refresh();
     });

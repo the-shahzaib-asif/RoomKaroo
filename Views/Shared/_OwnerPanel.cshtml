@@ -3,9 +3,15 @@
     var inquiries = ViewBag.Inquiries as List<Inquiry> ?? new List<Inquiry>();
 }
 
-<div class="riq-box mb-4">
-    <h2 class="h5 fw-bold">Your hostels <span class="riq-tag">@Model.Count</span></h2>
-    @if (!Model.Any()) { <p class="text-secondary mb-0">Your first listing will appear here.</p> }
+<div class="owner-stats riq-box">
+    <div><span>Active listings</span><strong>@Model.Count</strong></div>
+    <div><span>Available beds</span><strong>@Model.Sum(h => (long)h.AvailableBeds)</strong></div>
+    <div><span>Conversations</span><strong>@inquiries.Count</strong></div>
+</div>
+<div class="owner-columns">
+<section class="riq-box">
+    <h2 class="h5 fw-bold">Your hostels</h2>
+    @if (!Model.Any()) { <p class="text-secondary mt-3 mb-0">No active listings. Select “List a hostel” to publish your first one.</p> }
     @foreach (var h in Model)
     {
         <article class="listing-row">
@@ -26,19 +32,22 @@
             </form>
         </article>
     }
-</div>
-<div class="riq-box">
+</section>
+<section class="riq-box">
     <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
-        <h2 class="h5 fw-bold mb-0">Recent conversations</h2>
-        <a asp-action="Messages" class="small">View all (@inquiries.Count)</a>
+        <h2 class="h5 fw-bold mb-0">Recent messages</h2>
+        <a asp-action="Messages" class="small">View all →</a>
     </div>
     @if (!inquiries.Any()) { <p class="text-secondary small mb-0 mt-3">No student inquiries yet.</p> }
     @foreach (var item in inquiries.Take(4))
     {
         <a asp-action="Messages" asp-route-id="@item.Id" class="inquiry-preview">
+            <small class="text-secondary d-block mb-1">@item.CreatedAt.ToString("dd MMM · h:mm tt")</small>
             @if (item.Unread > 0) { <span class="red-count float-end">@item.Unread</span> }
-            <strong>@item.StudentName</strong> · @item.HostelName
+            <strong>@item.StudentName</strong>
+            <span class="small d-block text-truncate">@item.HostelName</span>
             <span class="text-truncate d-block text-secondary">@(item.Mine ? "You: " : "")@item.Message</span>
         </a>
     }
+</section>
 </div>

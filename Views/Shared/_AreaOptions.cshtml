@@ -1,4 +1,8 @@
-<option>Johar Town</option>
-<option>Model Town</option>
-<option>Anarkali</option>
-<option>Gulberg</option>
+@{
+    var defaults = new[] { "Johar Town", "Model Town", "Anarkali", "Gulberg" };
+    var areas = Model as IEnumerable<string> ?? ViewBag.Areas as IEnumerable<string> ?? Array.Empty<string>();
+}
+@foreach (var area in defaults.Concat(areas).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(a => a))
+{
+    <option value="@area">@area</option>
+}
