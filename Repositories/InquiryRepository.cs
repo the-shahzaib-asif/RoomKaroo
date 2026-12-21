@@ -62,9 +62,9 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
             END;
             INSERT INTO ChatMessages (InquiryId,SenderId,RecipientId,Body)
                 VALUES (@thread,@StudentId,@ownerId,@Message);
-            INSERT INTO Notifications (UserId,Title,InquiryId)
-                VALUES (@StudentId,N'Inquiry sent successfully',@thread),
-                       (@ownerId,N'New inquiry from ' + @StudentName,@thread);
+            INSERT INTO Notifications (UserId,Title,InquiryId,IsRead)
+                VALUES (@StudentId,N'Inquiry sent successfully',@thread,1),
+                       (@ownerId,N'New inquiry from ' + @StudentName,@thread,0);
             SELECT @thread;
             """, new { inquiry.HostelId, inquiry.StudentId, inquiry.StudentName, inquiry.Message, ownerId }, tx);
         await tx.CommitAsync();

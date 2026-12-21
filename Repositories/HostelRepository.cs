@@ -7,7 +7,23 @@ namespace RoomIQ.Repositories;
 
 public class HostelRepository(SqlConnectionFactory connections) : IHostelRepository
 {
-    private const string Columns = "Id,Name,Area,Gender,Price,Facilities,OwnerName,OwnerId,ImageUrl,Address,Description,AvailableBeds";
+    private const string Columns = "Id,Name,Area,Gender,Price,Facilities,OwnerName,OwnerId,ImageUrl,Address,Description,AvailableBeds," +
+        "(SELECT COUNT(*) FROM HostelPhotos p WHERE p.HostelId=Hostels.Id) AS PhotoCount";
+
+    public async Task<IEnumerable<string>> GetAreasAsync()
+    {
+        using var conn = connections.Create();
+        return await conn.QueryAsync<string>("SELECT DISTINCT Area FROM Hostels WHERE IsArchived=0 ORDER BY Area");
+    }
+
+    public async Task<byte[]?> GetPhotoAsync(int id, int position)
+    {
+        using var conn = connections.Create();
+        return await conn.QuerySingleOrDefaultAsync<byte[]>("""
+            SELECT p.Content FROM HostelPhotos p JOIN Hostels h ON h.Id=p.HostelId
+            WHERE p.HostelId=@id AND p.Position=@position AND h.IsArchived=0
+            """, new { id, position });
+    }
 
     public async Task<IEnumerable<Hostel>> GetLatestAsync()
     {
@@ -80,7 +96,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         return await conn.QueryAsync<Hostel>(sql, parameters);
     }
 
-    public async Task<int> AddAsync(Hostel hostel)
+    public async Task<int> AddAsync(Hostel hostel, IReadOnlyList<byte[]> photos)
     {
         if (string.IsNullOrWhiteSpace(hostel.Address))
             hostel.Address = $"{hostel.Area}, Lahore";
@@ -96,8 +112,14 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var id = await conn.ExecuteScalarAsync<int>(sql, hostel, tx);
+        for (int position = 0; position < photos.Count; position++)
+        {
+            await conn.ExecuteAsync("""
+                INSERT INTO HostelPhotos (HostelId,Position,Content) VALUES (@id,@position,@data)
+                """, new { id, position, data = photos[position] }, tx);
+        }
         await conn.ExecuteAsync("""
-            INSERT INTO Notifications(UserId,Title) VALUES (@OwnerId, N'Hostel listed successfully · ' + @Name)
+            INSERT INTO Notifications(UserId,Title,IsRead) VALUES (@OwnerId, N'Hostel listed successfully · ' + @Name,1)
             """, hostel, tx);
         await tx.CommitAsync();
         return id;

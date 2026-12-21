@@ -10,6 +10,7 @@ namespace RoomIQ.Models
         public string Facilities { get; set; } = string.Empty;
         public string OwnerName { get; set; } = string.Empty;
         public string? OwnerId { get; set; }
+        public int PhotoCount { get; set; }
         public string ImageUrl { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;

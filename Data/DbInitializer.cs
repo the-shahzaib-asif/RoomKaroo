@@ -179,6 +179,22 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                     CREATE INDEX IX_Notifications_User ON dbo.Notifications(UserId, Id) INCLUDE (IsRead);
                 END;
                 """, transaction: tx);
+            await conn.ExecuteAsync("""
+                IF OBJECT_ID('dbo.HostelPhotos','U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.HostelPhotos (
+                        HostelId int NOT NULL REFERENCES dbo.Hostels(Id),
+                        Position int NOT NULL CHECK (Position BETWEEN 0 AND 5),
+                        Content varbinary(max) NOT NULL,
+                        PRIMARY KEY (HostelId, Position)
+                    );
+                END;
+
+                -- Clear legacy success receipts, preserving incoming alerts and notification history.
+                UPDATE dbo.Notifications SET IsRead=1
+                WHERE IsRead=0 AND (Title IN (N'Account created successfully',N'Inquiry sent successfully')
+                  OR Title LIKE N'Hostel listed successfully · %');
+                """, transaction: tx);
             await tx.CommitAsync();
         }
 

@@ -135,7 +135,7 @@ namespace RoomIQ.Areas.Identity.Pages.Account
             if (result.Succeeded)
             {
                 await _db.Database.ExecuteSqlInterpolatedAsync(
-                    $"INSERT INTO Notifications(UserId,Title) VALUES ({user.Id}, N'Account created successfully')", cancellation);
+                    $"INSERT INTO Notifications(UserId,Title,IsRead) VALUES ({user.Id}, N'Account created successfully',1)", cancellation);
                 await transaction.CommitAsync(cancellation);
             }
             return (user, result);

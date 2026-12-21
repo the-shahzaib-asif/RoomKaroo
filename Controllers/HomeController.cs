@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using RoomIQ.Hubs;
+using RoomIQ.Services;
 using RoomIQ.Models;
 using RoomIQ.Repositories.Interfaces;
 
@@ -41,7 +42,23 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     {
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
         await LoadSavesAsync();
-        return View((await hostels.GetAllAsync()).ToList());
+        var listings = (await hostels.GetAllAsync()).ToList();
+        ViewBag.Areas = listings.Select(x => x.Area);
+        return View(listings);
+    }
+
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> AreasAjax() =>
+        PartialView("_AreaOptions", (await hostels.GetAreasAsync()).ToList());
+
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> Photo(int id, int position)
+    {
+        if (!ModelState.IsValid || position is < 0 or > 5) return NotFound();
+        var content = await hostels.GetPhotoAsync(id, position);
+        if (content == null) return NotFound();
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(content, "image/jpeg");
     }
 
     [AllowAnonymous, HttpGet]
@@ -105,24 +122,50 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     private static bool ValidCategory(string area, string gender) =>
         area is ("Johar Town" or "Model Town" or "Anarkali" or "Gulberg") && gender is ("Boys" or "Girls");
 
-    [HttpPost]
+    [HttpGet, Authorize(Roles = "Lister", Policy = "PublishHostel")]
+    public async Task<IActionResult> ListHostel()
+    {
+        ViewBag.Areas = await hostels.GetAreasAsync();
+        return View();
+    }
+
+    [HttpPost, RequestSizeLimit(27_000_000)]
     [Authorize(Roles = "Lister", Policy = "PublishHostel")]
     public async Task<IActionResult> AddHostelAjax([FromForm] ListingInput? input)
     {
-        if (input == null || !ModelState.IsValid || !ValidCategory(input.Area, input.Gender))
-            return BadRequest(new { message = "Check the listing details, rent and number of beds." });
+        if (input == null || !ModelState.IsValid || input.Gender is not ("Boys" or "Girls"))
+            return BadRequest(new { message = "Enter a hostel name, area, rent and at least one available bed." });
+
+        var area = string.Join(" ", input.Area.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (area.Equals("All", StringComparison.OrdinalIgnoreCase) || !area.Any(char.IsLetter))
+            return BadRequest(new { message = "Enter the name of an area in Lahore." });
+        var facilities = string.Join(", ", input.Amenities.Concat((input.Facilities ?? "").Split(','))
+            .Select(x => x.Trim()).Where(x => x.Length != 0).Distinct(StringComparer.OrdinalIgnoreCase));
+        if (facilities.Length is 0 or > 300)
+            return BadRequest(new { message = "Select or enter amenities, up to 300 characters in total." });
+
+        if (input.Photos.Count > 6)
+            return BadRequest(new { message = "Select up to six photos." });
+        var photos = new List<byte[]>();
+        foreach (var photo in input.Photos)
+        {
+            var bytes = await HostelPhoto.EncodeAsync(photo, HttpContext.RequestAborted);
+            if (bytes == null)
+                return BadRequest(new { message = "Use valid JPG, PNG or WebP photos up to 4 MB and 24 megapixels each." });
+            photos.Add(bytes);
+        }
 
         var owner = await users.GetUserAsync(User);
         if (owner?.Email == null) return Unauthorized();
         var id = await hostels.AddAsync(new Hostel
         {
             OwnerId = owner.Id, OwnerEmail = owner.Email, OwnerName = owner.FullName,
-            Name = input.Name.Trim(), Area = input.Area, Gender = input.Gender,
-            Price = input.Price, Facilities = input.Facilities.Trim(), AvailableBeds = input.AvailableBeds,
+            Name = input.Name.Trim(), Area = area, Gender = input.Gender,
+            Price = input.Price, Facilities = facilities, AvailableBeds = input.AvailableBeds,
             Address = input.Address?.Trim() ?? "", Description = input.Description?.Trim() ?? ""
-        });
+        }, photos);
         await Task.WhenAll(updates.ListingsAsync(), updates.ActivityAsync(owner.Id));
-        return Json(new { success = true, id });
+        return Json(new { success = true, id, url = Url.Action(nameof(Details), new { id }) });
     }
 
     [HttpPost]
