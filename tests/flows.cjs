@@ -1,0 +1,233 @@
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const run = randomUUID().slice(0, 8);
+const baseURL = process.argv[2];
+assert.match(baseURL, /^http:\/\/127\.0\.0\.1:\d+$/, "Use npm test from the tests folder");
+const tag = "Campus test " + run;
+const errors = [];
+let count = 0;
+async function main() {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    async function page() {
+      const p = await browser.newPage({ baseURL });
+      p.setDefaultTimeout(12000);
+      await p.route("https://**", (route) => route.abort());
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("response", (r) => {
+        if (r.status() >= 500) errors.push(r.status() + " " + r.url());
+      });
+      return p;
+    }
+    function check(value, label) {
+      assert.ok(value, label);
+      count++;
+      console.log("PASS", label);
+    }
+    async function open(p, url) {
+      await p.goto(url, { waitUntil: "domcontentloaded" });
+      if (await p.locator("#liveStatus").count()) await p.waitForSelector("#liveStatus.online");
+    }
+    async function signup(role, n) {
+      const p = await page();
+      await open(p, "/Identity/Account/Register");
+      await p.fill('[name="Input.FullName"]', role + " " + n + " " + run);
+      await p.fill('[name="Input.Email"]', role + n + run + "@example.test");
+      await p.selectOption('[name="Input.UserRole"]', role);
+      const pw = "Qa!" + randomUUID();
+      await p.fill('[name="Input.Password"]', pw);
+      await p.fill('[name="Input.ConfirmPassword"]', pw);
+      await p.click("#registerSubmit");
+      await p.waitForSelector("#liveStatus.online");
+      check(
+        p.url().endsWith(role === "Finder" ? "FinderHome" : "ListerDashboard"),
+        role + " " + n + " registration and landing",
+      );
+      return p;
+    }
+    async function post(p, action, form = {}, withToken = true) {
+      const el = p.locator("input[name=__RequestVerificationToken]").first();
+      if (withToken) form.__RequestVerificationToken = await el.inputValue();
+      const res = await p.request.post("/Home/" + action + "Ajax", {
+        form,
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+      });
+      return res.status();
+    }
+    async function layout(p) {
+      for (const [width, height] of [
+        [320, 640],
+        [390, 844],
+        [768, 1024],
+        [1366, 768],
+      ]) {
+        await p.setViewportSize({ width, height });
+        const ok = await p.evaluate(() => {
+          const doc = document.documentElement;
+          const footer = document.querySelector("footer").getBoundingClientRect();
+          const main = document.querySelector("main").getBoundingClientRect();
+          return (
+            doc.scrollWidth <= innerWidth &&
+            main.bottom <= footer.top + 1 &&
+            Math.abs(footer.bottom + scrollY - doc.scrollHeight) <= 1 &&
+            footer.height <= 60
+          );
+        });
+        assert.ok(ok, "Check footer and overflow at " + width + "px on " + p.url());
+      }
+    }
+    const guest = await page();
+    await open(guest, "/Home/Messages");
+    check(guest.url().includes("/Identity/Account/Login"), "guest redirected to scaffolded login");
+    await layout(guest);
+    await open(guest, "/Identity/Account/Register");
+    await layout(guest);
+    await open(guest, "/Home/FinderHome");
+    const [s, t] = await Promise.all([signup("Finder", 1), signup("Finder", 2)]);
+    const [o, u] = await Promise.all([signup("Lister", 1), signup("Lister", 2)]);
+    await open(s, "/Home/ListerDashboard");
+    check(s.url().includes("/Identity/Account/AccessDenied"), "student denied owner route");
+    await open(s, "/Home/FinderHome");
+    await open(o, "/Home/Roommates");
+    check(o.url().includes("/Identity/Account/AccessDenied"), "owner denied student route");
+    await open(o, "/Home/ListerDashboard");
+    check((await u.locator(".listing-row").count()) === 0, "new owner sees no listings");
+    check((await post(guest, "AddRoommate", {}, false)) === 401, "guest write blocked");
+    check((await post(o, "ToggleSave", { hostelId: 1 })) === 403, "owner cannot save");
+    check(
+      (await post(o, "SendInquiry", { hostelId: 1, message: "Hi" })) === 403,
+      "owner cannot inquire",
+    );
+    check((await post(o, "AddRoommate")) === 403, "owner cannot post ads");
+    check((await post(s, "AddHostel")) === 403, "student cannot list");
+    check(
+      (await post(s, "ToggleSave", { hostelId: 1 }, false)) === 400,
+      "missing antiforgery token rejected",
+    );
+    check(
+      (await post(o, "AddHostel", {
+        Name: "Invalid",
+        Gender: "Boys",
+        Area: "Anarkali",
+        Price: -1,
+        Facilities: "test",
+      })) === 400,
+      "invalid rent rejected",
+    );
+    await o.fill("#hName", tag);
+    await o.fill("#hFacilities", "WiFi, Study area");
+    await o.fill("#hPrice", "18765");
+    await o.selectOption("#hArea", "Gulberg");
+    await o.selectOption("#hGender", "Girls");
+    await o.fill("#hBeds", "1");
+    await o.fill("#hAddress", "Green street");
+    await u.fill("#hName", "Untouched draft");
+    const ajax = o.waitForResponse((r) => r.url().includes("AddHostelAjax"));
+    await o.click("#addHostelForm button");
+    const add = await ajax;
+    check(add.ok() && add.request().resourceType() === "xhr", "listing via Microsoft AJAX");
+    const id = (await add.json()).id;
+    await Promise.all(
+      [guest, s, o].map((p) => p.getByText(tag, { exact: true }).first().waitFor()),
+    );
+    check(
+      (await u.inputValue("#hName")) === "Untouched draft" && !(await u.getByText(tag).count()),
+      "SignalR listing refresh scoped and draft preserved",
+    );
+    await Promise.all([layout(o), layout(s), layout(guest)]);
+    check((await post(u, "DeleteHostel", { id })) === 404, "owner cannot delete another listing");
+    check((await post(s, "DeleteHostel", { id })) === 403, "student cannot delete listing");
+    await s.fill("#searchBox", run);
+    await s.getByText("1 hostel found").waitFor();
+    await s.locator("label[for=gender-Boys]").click();
+    await s.getByText("0 hostels found").waitFor();
+    await s.locator("label[for=gender-Girls]").click();
+    await s.getByText("1 hostel found").waitFor();
+    await s.fill("#filterPrice", "18000");
+    await s.getByText("0 hostels found").waitFor();
+    await s.fill("#filterPrice", "18765");
+    await s.getByText("1 hostel found").waitFor();
+    await s.selectOption("#filterArea", "Anarkali");
+    await s.getByText("0 hostels found").waitFor();
+    await s.selectOption("#filterArea", "Gulberg");
+    await s.getByText("1 hostel found").waitFor();
+    check((await s.locator(".riq-card").count()) === 1, "combined search, gender, area and price");
+    await s.locator(".btn-save").click();
+    await s.getByText("Saved", { exact: true }).waitFor();
+    await s.click(".reset-filters");
+    await s.check("#savedOnly");
+    await s.getByText("1 hostel found").waitFor();
+    await s.locator(".riq-card h5").first().click();
+    await s.waitForSelector(".btn-save");
+    check(
+      (await s.innerText(".btn-save")).trim() === "Saved",
+      "saved state persisted across navigation",
+    );
+    await layout(s);
+    await s.click(".btn-save");
+    await s.getByText("Save", { exact: true }).waitFor();
+    check(
+      (await post(s, "SendInquiry", { hostelId: id, message: "  " })) === 400,
+      "empty inquiry rejected",
+    );
+    const question = "Is a visit possible " + run + "?";
+    await s.fill("#inqMsg", question);
+    await s.click("#inquiryForm button");
+    await o.getByText(question).waitFor();
+    await s.getByText("Inquiry sent to the owner.").waitFor();
+    await Promise.all([o, s, u, t].map((p) => open(p, "/Home/Messages")));
+    check(
+      (await o.innerText("main")).includes(question) &&
+        (await s.innerText("main")).includes(question),
+      "SignalR and persistent inbox",
+    );
+    check(
+      !(await u.innerText("main")).includes(question) &&
+        !(await t.innerText("main")).includes(question),
+      "other accounts have no inquiry access",
+    );
+    await layout(s);
+    await Promise.all([s, t].map((p) => open(p, "/Home/Roommates")));
+    await s.fill("#University", "PUCIT");
+    await s.fill("#Budget", "18000");
+    await s.fill("#Preferences", tag);
+    await s.click("#roommateForm button");
+    await t.getByText(tag).waitFor();
+    await s.getByText(tag).waitFor();
+    await layout(s);
+    const del = s.locator(".delete-button").first();
+    const ad = await del.getAttribute("data-id");
+    check(
+      (await post(t, "DeleteRoommate", { id: ad })) === 404,
+      "student cannot delete someone else's post",
+    );
+    s.once("dialog", (d) => d.accept());
+    await del.click();
+    await t.getByText(tag).waitFor({ state: "detached" });
+    check(!(await t.getByText(tag).count()), "live roommate add and delete");
+    await open(o, "/Home/ListerDashboard");
+    o.once("dialog", (d) => d.accept());
+    await o.locator(".listing-row .delete-button").first().click();
+    await guest.getByText(tag, { exact: true }).waitFor({ state: "detached" });
+    check(
+      (await post(s, "ToggleSave", { hostelId: id })) === 404,
+      "listing removal and stale saves",
+    );
+    await open(s, "/Home/Messages");
+    check(!(await s.innerText("main")).includes(question), "deleted hostel inquiry cleaned up");
+    await s.locator("header form button").click();
+    check(new URL(s.url()).pathname === "/", "sign out");
+    await open(s, "/Home/Roommates");
+    check(s.url().includes("/Identity/Account/Login"), "private pages require reauthentication");
+    check(!errors.length, "no page or server errors");
+    console.log(count + " passed");
+  } finally {
+    console.log("Browser errors", errors);
+    await browser.close();
+  }
+}
+main().catch((err) => {
+  console.log(err.message);
+  process.exitCode = 1;
+});

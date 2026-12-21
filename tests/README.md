@@ -1,0 +1,12 @@
+# RoomIQ browser tests
+
+Run from the repository root on Windows with .NET 9, PowerShell 7, Node.js, Chrome, SQL Server LocalDB and sqlcmd installed.
+
+```powershell
+npm ci --prefix tests
+npm test --prefix tests
+```
+
+Each run builds Release, starts a loopback-only server on a free port and creates a unique LocalDB database. The runner stops its own server and removes only that database on exit. No existing credentials or sample listings are needed.
+
+The suite exercises a guest, two students and two owners. It checks role restrictions, listing ownership, filters, saves, inquiry privacy, live updates, deletion and footer placement at four widths. External images are disabled during the run.
