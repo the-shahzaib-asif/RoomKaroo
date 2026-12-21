@@ -27,7 +27,7 @@ async function main() {
     }
     async function open(p, url) {
       await p.goto(url, { waitUntil: "domcontentloaded" });
-      if (await p.locator("#liveStatus").count()) await p.waitForSelector("#liveStatus.online");
+      if (await p.locator("script[data-hub]").count()) await p.waitForFunction(() => window.Room?.online);
     }
     async function signup(role, n) {
       const p = await page();
@@ -39,11 +39,14 @@ async function main() {
       await p.fill('[name="Input.Password"]', pw);
       await p.fill('[name="Input.ConfirmPassword"]', pw);
       await p.click("#registerSubmit");
-      await p.waitForSelector("#liveStatus.online");
+      await p.waitForFunction(() => window.Room?.online);
       check(
         p.url().endsWith(role === "Finder" ? "FinderHome" : "ListerDashboard"),
         role + " " + n + " registration and landing",
       );
+      await p.waitForSelector("#notificationCount:visible");
+      p.login = { email: role + n + run + "@example.test", pw };
+      check((await p.innerText("#feedback")).includes("Account created successfully"), role + " signup notification");
       return p;
     }
     async function post(p, action, form = {}, withToken = true) {
@@ -128,6 +131,9 @@ async function main() {
     const add = await ajax;
     check(add.ok() && add.request().resourceType() === "xhr", "listing via Microsoft AJAX");
     const id = (await add.json()).id;
+    await o.locator("#feedback").filter({ hasText: "Hostel listed successfully" }).waitFor();
+    await o.locator("#notificationCount").filter({ hasText: "2" }).waitFor();
+    check(true, "listing notification and account-scoped count");
     await Promise.all(
       [guest, s, o].map((p) => p.getByText(tag, { exact: true }).first().waitFor()),
     );
@@ -176,6 +182,22 @@ async function main() {
     await s.click("#inquiryForm button");
     await o.getByText(question).waitFor();
     await s.getByText("Inquiry sent to the owner.").waitFor();
+    async function badge(p, name, n) {
+      await p.waitForFunction(([key, target]) => {
+        const el = document.getElementById(key);
+        return target === 0 ? el.hidden : !el.hidden && Number(el.textContent) === target;
+      }, [name + "Count", n]);
+    }
+    await Promise.all([badge(o, "message", 1), badge(o, "notification", 3), badge(s, "notification", 2)]);
+    await s.click("#bell");
+    await s.locator("#noticeList").getByText("Inquiry sent successfully").waitFor();
+    await s.click("#markAll");
+    await badge(s, "notification", 0);
+    await s.keyboard.press("Escape");
+    check(await s.isHidden("#notifications"), "notification feed and mark all read");
+    const threadPath = await s.getAttribute("#openChat", "href");
+    const thread = Number(threadPath.split("/").at(-1));
+    check(thread > 0, "inquiry links to its own conversation");
     await Promise.all([o, s, u, t].map((p) => open(p, "/Home/Messages")));
     check(
       (await o.innerText("main")).includes(question) &&
@@ -187,7 +209,100 @@ async function main() {
         !(await t.innerText("main")).includes(question),
       "other accounts have no inquiry access",
     );
+    await badge(o, "message", 0);
+    check(!/Connecting|Live/.test(await o.innerText("footer")) && await s.isHidden("#chatState"),
+      "normal SignalR connection stays in the background");
+    check(await o.evaluate(() => {
+      const color = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
+      return color("footer") === "rgb(29, 29, 31)" && color("body") === "rgb(251, 251, 253)"
+        && color("#notificationCount") === "rgb(206, 39, 66)";
+    }), "original monochrome palette and red unread badges");
+    check(await s.isHidden("#notificationCount"), "read state retained after navigation");
     await layout(s);
+
+    const send = async (p, body) => {
+      await p.fill("#chatInput", body);
+      await p.click("#composer button");
+      await p.locator("#history .mine").getByText(body, { exact: true }).first().waitFor();
+    };
+    async function invoke(p, body, key = randomUUID()) {
+      return p.evaluate(async ([threadId, text, nonce]) => {
+        try {
+          await Room.invoke("SendMessage", threadId, text, nonce);
+          return true;
+        } catch { return false; }
+      }, [thread, body, key]);
+    }
+    const ownerReply = "Yes, visit tomorrow at 3 " + run;
+    const studentReply = "Thanks! <b>I'll visit</b> " + run;
+    await s.fill("#chatInput", "Do not erase my draft");
+    await send(o, ownerReply);
+    await s.locator("#history .theirs").getByText(ownerReply).waitFor();
+    check((await s.inputValue("#chatInput")) === "Do not erase my draft", "owner to student live delivery preserves drafts");
+    await s.fill("#chatInput", studentReply);
+    await s.press("#chatInput", "Enter");
+    await o.locator("#history .theirs").getByText(studentReply).waitFor();
+    check(!(await o.locator("#history b").count()), "student to owner via Enter with encoded markup");
+    check(!(await invoke(t, "wrong student")) && !(await invoke(u, "wrong owner")), "unrelated users cannot send to the thread");
+    check(!(await invoke(guest, "guest")), "anonymous connection denied private calls");
+    for (const p of [t, u]) {
+      const denied = await p.request.get(threadPath);
+      check(denied.status() === 404 && !(await denied.text()).includes(ownerReply), "other account cannot open private history");
+    }
+    check(!(await invoke(s, "  ")) && !(await invoke(o, "a".repeat(2001))), "empty and overlong replies rejected");
+    await open(s, "/Home/FinderHome");
+    const nonce = randomUUID();
+    const unique = "Retry " + run;
+    check((await invoke(o, unique, nonce)) && (await invoke(o, unique, nonce)), "same message retry acknowledged");
+    await badge(s, "message", 1);
+    await send(o, "Second reply " + run);
+    await badge(s, "message", 2);
+    await send(o, "Third reply " + run);
+    await badge(s, "message", 3);
+    check(await t.isHidden("#messageCount") && await u.isHidden("#messageCount"), "only recipient sees counts 1, 2, 3");
+    await s.setViewportSize({ width: 390, height: 844 });
+    await s.click("#messagesLink");
+    await s.waitForFunction(() => window.Room?.online);
+    await badge(s, "message", 3);
+    await s.click(".inbox-link");
+    await s.waitForSelector("#composer");
+    await badge(s, "message", 0);
+    check((await s.locator("#history .bubble").count()) === 6, "mobile opens persisted thread without duplicate sends");
+    await layout(s);
+    await open(o, threadPath);
+    check((await o.locator("#history .bubble").count()) === 6, "owner history survives reload");
+    const [a,b] = await Promise.all([invoke(o, "From owner"), invoke(s, "From student")]);
+    assert.ok(a && b, "simultaneous sends acknowledged");
+    await Promise.all([o, s].map((p) => p.waitForFunction(() => document.querySelectorAll(".bubble").length === 8)));
+    check(a && b, "simultaneous two-way messages reach both sessions");
+    for (let pair = 1; pair <= 24; pair++) {
+      const results = await Promise.all([invoke(o, "Owner " + pair), invoke(s, "Student " + pair)]);
+      assert.deepEqual(results, [true, true], "delivery of pair " + pair);
+    }
+    await Promise.all([o, s].map((p) => p.waitForFunction(() => document.querySelectorAll(".bubble").length === 50)));
+    await s.click("#older");
+    await s.waitForFunction(() => document.querySelectorAll(".bubble").length === 56);
+    const bodies = await s.locator(".bubble span").allTextContents();
+    check(new Set(bodies).size === 56 && bodies[0] === question, "25 simultaneous send pairs and earlier history with zero lost or duplicate messages");
+    await post(s, "SendInquiry", { hostelId: id, message: "Another inquiry" });
+    await o.locator("#history").getByText("Another inquiry").waitFor();
+    check((await o.locator(".inbox-link").count()) === 1, "repeat inquiry reuses thread");
+    const secondQuestion = "Can I visit too? " + run;
+    await o.fill("#chatInput", "Draft for the first student");
+    check(await post(t, "SendInquiry", { hostelId: id, message: secondQuestion }) === 200, "second student can start a separate chat");
+    await o.locator(".inbox-link").filter({ hasText: secondQuestion }).waitFor();
+    await badge(o, "message", 1);
+    check((await o.inputValue("#chatInput")) === "Draft for the first student" &&
+      !(await o.innerText("#history")).includes(secondQuestion) && !(await s.innerText("main")).includes(secondQuestion),
+      "new thread leaves existing selection, private messages and draft intact");
+    await o.locator(".inbox-link").filter({ hasText: secondQuestion }).click();
+    await o.waitForFunction(() => window.Room?.online);
+    await o.locator("#history").getByText(secondQuestion).waitFor();
+    await badge(o, "message", 0);
+    await t.locator("#history").getByText(secondQuestion).waitFor();
+    await send(o, "Visit at noon");
+    await t.locator("#history .theirs").getByText("Visit at noon").waitFor();
+    check(!(await s.innerText("main")).includes("Visit at noon"), "owner responds to second student without leaking messages");
     await Promise.all([s, t].map((p) => open(p, "/Home/Roommates")));
     await s.fill("#University", "PUCIT");
     await s.fill("#Budget", "18000");
@@ -202,24 +317,44 @@ async function main() {
       (await post(t, "DeleteRoommate", { id: ad })) === 404,
       "student cannot delete someone else's post",
     );
-    s.once("dialog", (d) => d.accept());
     await del.click();
+    await s.click("#cancelAction");
+    check(await del.isVisible(), "cancel keeps roommate ad");
+    await del.click();
+    await s.click("#acceptAction");
     await t.getByText(tag).waitFor({ state: "detached" });
     check(!(await t.getByText(tag).count()), "live roommate add and delete");
     await open(o, "/Home/ListerDashboard");
-    o.once("dialog", (d) => d.accept());
     await o.locator(".listing-row .delete-button").first().click();
+    await o.keyboard.press("Escape");
+    check(await o.isHidden("#confirmAction"), "Escape cancels listing removal");
+    await o.locator(".listing-row .delete-button").first().click();
+    await o.click("#acceptAction");
     await guest.getByText(tag, { exact: true }).waitFor({ state: "detached" });
     check(
       (await post(s, "ToggleSave", { hostelId: id })) === 404,
       "listing removal and stale saves",
     );
     await open(s, "/Home/Messages");
-    check(!(await s.innerText("main")).includes(question), "deleted hostel inquiry cleaned up");
-    await s.locator("header form button").click();
+    await s.locator(".chat-closed").waitFor();
+    await s.click("#older");
+    await s.locator("#history").getByText(question).waitFor();
+    check(await s.isHidden("#composer"), "removed listing preserves read-only conversation");
+    check(!(await invoke(s, "closed")), "archived conversation rejects replies");
+    await s.locator("#logoutForm button").click();
+    await s.click("#acceptAction");
     check(new URL(s.url()).pathname === "/", "sign out");
     await open(s, "/Home/Roommates");
     check(s.url().includes("/Identity/Account/Login"), "private pages require reauthentication");
+    await s.fill('[name="Input.Email"]', s.login.email);
+    await s.fill('[name="Input.Password"]', s.login.pw);
+    await s.click("#login-submit");
+    await s.waitForFunction(() => window.Room?.online);
+    await open(s, threadPath);
+    await s.click("#older");
+    await s.locator("#history").getByText(ownerReply).waitFor();
+    check(await s.isHidden("#composer"),
+      "read-only history survives sign out and login");
     check(!errors.length, "no page or server errors");
     console.log(count + " passed");
   } finally {
@@ -228,6 +363,6 @@ async function main() {
   }
 }
 main().catch((err) => {
-  console.log(err.message);
+  console.log(err.stack);
   process.exitCode = 1;
 });
