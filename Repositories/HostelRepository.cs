@@ -7,34 +7,35 @@ namespace RoomIQ.Repositories;
 
 public class HostelRepository(SqlConnectionFactory connections) : IHostelRepository
 {
-    private const string Columns = "Id,Name,Area,Gender,Price,Facilities,OwnerName,OwnerId,ImageUrl,Address,Description,AvailableBeds," +
+    internal const string Columns = "ReviewStatus,ReviewVersion,ReviewNote,Id,Name,Area,Gender,Price,Facilities,OwnerName,OwnerId,ImageUrl,Address,Description,AvailableBeds," +
         "(SELECT COUNT(*) FROM HostelPhotos p WHERE p.HostelId=Hostels.Id) AS PhotoCount";
 
     public async Task<IEnumerable<string>> GetAreasAsync()
     {
         using var conn = connections.Create();
-        return await conn.QueryAsync<string>("SELECT DISTINCT Area FROM Hostels WHERE IsArchived=0 ORDER BY Area");
+        return await conn.QueryAsync<string>("SELECT DISTINCT Area FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Approved' ORDER BY Area");
     }
 
-    public async Task<byte[]?> GetPhotoAsync(int id, int position)
+    public async Task<byte[]?> GetPhotoAsync(int id, int position, string? viewer, bool admin)
     {
         using var conn = connections.Create();
         return await conn.QuerySingleOrDefaultAsync<byte[]>("""
             SELECT p.Content FROM HostelPhotos p JOIN Hostels h ON h.Id=p.HostelId
             WHERE p.HostelId=@id AND p.Position=@position AND h.IsArchived=0
-            """, new { id, position });
+                AND (h.ReviewStatus='Approved' OR h.OwnerId=@viewer OR @admin=1)
+            """, new { id, position, viewer, admin });
     }
 
     public async Task<IEnumerable<Hostel>> GetLatestAsync()
     {
         using var conn = connections.Create();
-        return await conn.QueryAsync<Hostel>("SELECT TOP 3 " + Columns + " FROM Hostels WHERE IsArchived=0 ORDER BY Id DESC");
+        return await conn.QueryAsync<Hostel>("SELECT TOP 3 " + Columns + " FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Approved' ORDER BY Id DESC");
     }
 
     public async Task<IEnumerable<Hostel>> GetAllAsync()
     {
         using var conn = connections.Create();
-        return await conn.QueryAsync<Hostel>("SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 ORDER BY Id DESC");
+        return await conn.QueryAsync<Hostel>("SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Approved' ORDER BY Id DESC");
     }
 
     public async Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerId)
@@ -45,18 +46,19 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
             new { OwnerId = ownerId });
     }
 
-    public async Task<Hostel?> GetByIdAsync(int id)
+    public async Task<Hostel?> GetByIdAsync(int id, string? viewer, bool admin = false)
     {
         using var conn = connections.Create();
         return await conn.QueryFirstOrDefaultAsync<Hostel>(
-            "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND Id = @Id", new { Id = id });
+            "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND Id = @id " +
+            "AND (ReviewStatus='Approved' OR OwnerId=@viewer OR @admin=1)", new { id, viewer, admin });
     }
 
     public async Task<IEnumerable<Hostel>> GetRelatedAsync(string area, int excludeId)
     {
         using var conn = connections.Create();
         var sql = "SELECT TOP 3 " + Columns + @" FROM Hostels
-                    WHERE IsArchived=0 AND Id <> @ExcludeId
+                    WHERE IsArchived=0 AND ReviewStatus='Approved' AND Id <> @ExcludeId
                     ORDER BY CASE WHEN Area = @Area THEN 0 ELSE 1 END, Id DESC";
         return await conn.QueryAsync<Hostel>(sql, new { Area = area, ExcludeId = excludeId });
     }
@@ -64,7 +66,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
     public async Task<IEnumerable<Hostel>> FilterAsync(string? search, string? area, string? gender, int? maxPrice)
     {
         using var conn = connections.Create();
-        var sql = "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0";
+        var sql = "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Approved'";
         var parameters = new DynamicParameters();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -114,7 +116,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         var id = await conn.ExecuteScalarAsync<int>(sql, hostel, tx);
         await InsertPhotosAsync(conn, tx, id, photos);
         await conn.ExecuteAsync("""
-            INSERT INTO Notifications(UserId,Title,IsRead) VALUES (@OwnerId, N'Hostel listed successfully · ' + @Name,1)
+            INSERT INTO Notifications(UserId,Title,IsRead) VALUES (@OwnerId, N'Hostel submitted for review · ' + @Name,1)
             """, hostel, tx);
         await tx.CommitAsync();
         return id;
@@ -131,7 +133,8 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var changed = await conn.ExecuteAsync("""
-            UPDATE Hostels SET Name=@Name, Area=@Area, Gender=@Gender, Price=@Price,
+            UPDATE Hostels SET ReviewStatus='Pending', ReviewVersion=ReviewVersion+1, ReviewNote=NULL,
+                Name=@Name, Area=@Area, Gender=@Gender, Price=@Price,
                 Facilities=@Facilities, Address=@Address, Description=@Description, AvailableBeds=@AvailableBeds,
                 ImageUrl=CASE WHEN @replacePhotos=1 THEN N'' ELSE ImageUrl END
             WHERE Id=@Id AND OwnerId=@OwnerId AND IsArchived=0

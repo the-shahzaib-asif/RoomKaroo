@@ -64,6 +64,8 @@ namespace RoomIQ.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");
+                    if (await _signInManager.UserManager.IsInRoleAsync(user, "Admin"))
+                        return RedirectToAction("Index", "Admin", new { area = "" });
                     if (ReturnUrl != null) return LocalRedirect(ReturnUrl);
                     var owner = await _signInManager.UserManager.IsInRoleAsync(user, "Lister");
                     return RedirectToAction(owner ? "ListerDashboard" : "FinderHome", "Home", new { area = "" });

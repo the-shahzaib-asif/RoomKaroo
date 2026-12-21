@@ -6,7 +6,7 @@ namespace RoomIQ.Repositories.Interfaces
 {
     public interface IRoommateRepository
     {
-        Task<IEnumerable<RoommatePost>> GetAllAsync();
+        Task<IEnumerable<RoommatePost>> GetAllAsync(string studentId);
         Task<bool> DeleteAsync(int id, string studentId);
         Task<int> AddAsync(RoommatePost post);
     }

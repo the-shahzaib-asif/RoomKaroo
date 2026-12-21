@@ -15,6 +15,8 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
     {
         if (Context.User?.IsInRole("Finder") == true)
             await Groups.AddToGroupAsync(Context.ConnectionId, "students");
+        if (Context.User?.IsInRole("Admin") == true)
+            await Groups.AddToGroupAsync(Context.ConnectionId, "reviewers");
         await base.OnConnectedAsync();
     }
 
@@ -50,6 +52,7 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
 
 public sealed class RoomUpdates(IHubContext<RoomHub> hub, ILogger<RoomUpdates> log)
 {
+    public Task ReviewAsync() => NotifyAsync(hub.Clients.Group("reviewers"), "ReviewChanged");
     public Task ListingsAsync() => NotifyAsync(hub.Clients.All, "ListingsChanged");
     public Task RoommatesAsync() => NotifyAsync(hub.Clients.Group("students"), "RoommatesChanged");
     public Task ReadAsync(string userId, int id, int through) =>

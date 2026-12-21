@@ -3,11 +3,14 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
+using RoomIQ.Models;
 
 namespace RoomIQ.Data
 {
     public static class DbInitializer
     {
+        public const string AdminEmail = "admin@roomkaroo.local";
+
         private const string Schema = @"
 IF OBJECT_ID(N'dbo.Hostels', N'U') IS NULL
 CREATE TABLE dbo.Hostels (
@@ -100,7 +103,7 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                 await using var roleTransaction = await db.Database.BeginTransactionAsync();
                 bool importLegacyRoles = !await db.Roles.AnyAsync();
                 var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-                foreach (var name in new[] { "Finder", "Lister" })
+                foreach (var name in new[] { "Finder", "Lister", "Admin" })
                 {
                     var role = await roles.FindByNameAsync(name);
                     if (role == null)
@@ -122,6 +125,17 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                         SELECT u.Id, r.Id FROM AspNetUsers u
                         JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
                         """);
+                }
+                // Provision one administrator from local configuration. Never elevate a pre-existing signup.
+                var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+                var password = scope.ServiceProvider.GetRequiredService<IConfiguration>()["Admin:Password"];
+                if (!string.IsNullOrEmpty(password) && (await users.GetUsersInRoleAsync("Admin")).Count == 0)
+                {
+                    if (await users.FindByEmailAsync(AdminEmail) != null)
+                        throw new InvalidOperationException("The reserved admin address belongs to a non-admin account.");
+                    var admin = new ApplicationUser { UserName = AdminEmail, Email = AdminEmail, FullName = "RoomKaroo" };
+                    EnsureSuccess(await users.CreateAsync(admin, password));
+                    EnsureSuccess(await users.AddToRoleAsync(admin, "Admin"));
                 }
                 await roleTransaction.CommitAsync();
             });
@@ -194,6 +208,34 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                 UPDATE dbo.Notifications SET IsRead=1
                 WHERE IsRead=0 AND (Title IN (N'Account created successfully',N'Inquiry sent successfully')
                   OR Title LIKE N'Hostel listed successfully · %');
+                """, transaction: tx);
+            // Grandfather already published rows exactly once. All subsequent submissions start pending.
+            await conn.ExecuteAsync("""
+                IF COL_LENGTH('dbo.Hostels','ReviewStatus') IS NULL
+                BEGIN
+                    ALTER TABLE dbo.Hostels ADD
+                        ReviewStatus varchar(10) NOT NULL DEFAULT 'Pending' CHECK (ReviewStatus IN ('Pending','Approved','Denied')),
+                        ReviewVersion int NOT NULL DEFAULT 1, ReviewNote nvarchar(160) NULL;
+                    EXEC(N'UPDATE dbo.Hostels SET ReviewStatus=''Approved''');
+                END;
+                IF COL_LENGTH('dbo.Roommates','ReviewStatus') IS NULL
+                BEGIN
+                    ALTER TABLE dbo.Roommates ADD
+                        ReviewStatus varchar(10) NOT NULL DEFAULT 'Pending' CHECK (ReviewStatus IN ('Pending','Approved','Denied')),
+                        ReviewVersion int NOT NULL DEFAULT 1, ReviewNote nvarchar(160) NULL,
+                        IsArchived bit NOT NULL DEFAULT 0;
+                    EXEC(N'UPDATE dbo.Roommates SET ReviewStatus=''Approved''');
+                END;
+                IF COL_LENGTH('dbo.Inquiries','RoommateId') IS NULL
+                BEGIN
+                    ALTER TABLE dbo.Inquiries ALTER COLUMN HostelId int NULL;
+                    ALTER TABLE dbo.Inquiries ADD RoommateId int NULL REFERENCES dbo.Roommates(Id);
+                    EXEC(N'ALTER TABLE dbo.Inquiries ADD CONSTRAINT CK_InquirySubject
+                        CHECK ((HostelId IS NULL AND RoommateId IS NOT NULL) OR (HostelId IS NOT NULL AND RoommateId IS NULL))');
+                    EXEC(N'CREATE UNIQUE INDEX UX_RoommateThread ON dbo.Inquiries(RoommateId,StudentId) WHERE RoommateId IS NOT NULL');
+                END;
+                IF COL_LENGTH('dbo.Notifications','ReviewKind') IS NULL
+                    ALTER TABLE dbo.Notifications ADD ReviewKind varchar(10) NULL;
                 """, transaction: tx);
             await tx.CommitAsync();
         }

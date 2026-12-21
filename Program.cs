@@ -14,6 +14,7 @@ builder.Services.AddRazorPages();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<RoomUpdates>();
 builder.Services.AddScoped<ActivityRepository>();
+builder.Services.AddScoped<ReviewRepository>();
 
 // Identity stores use EF Core. Application queries use Dapper.
 var sqlServer = builder.Configuration.GetConnectionString("DefaultConnection")

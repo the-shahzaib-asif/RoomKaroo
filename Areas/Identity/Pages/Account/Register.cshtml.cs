@@ -83,6 +83,8 @@ namespace RoomIQ.Areas.Identity.Pages.Account
         {
             if (_signInManager.IsSignedIn(User)) return LocalRedirect(Url.Content("~/"));
             ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+            if (string.Equals(Input.Email?.Trim(), DbInitializer.AdminEmail, StringComparison.OrdinalIgnoreCase))
+                ModelState.AddModelError("Input.Email", "This address is reserved.");
             if (!ModelState.IsValid) return Page();
 
             // Retry the complete operation on a SQL deadlock. Authentication only happens after commit.

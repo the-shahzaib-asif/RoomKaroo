@@ -17,6 +17,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
 {
     private bool IsAjax => Request.Headers.XRequestedWith == "XMLHttpRequest";
     private string UserId => users.GetUserId(User)!;
+    private bool IsAdmin => User.IsInRole("Admin");
     private bool IsOwner => User.IsInRole("Lister");
 
     private async Task<List<int>> LoadSavesAsync()
@@ -31,6 +32,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [AllowAnonymous, HttpGet]
     public async Task<IActionResult> Index()
     {
+        if (IsAdmin) return RedirectToAction("Index", "Admin");
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
         await LoadSavesAsync();
         var latest = (await hostels.GetLatestAsync()).ToList();
@@ -40,6 +42,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [AllowAnonymous, HttpGet]
     public async Task<IActionResult> FinderHome()
     {
+        if (IsAdmin) return RedirectToAction("Index", "Admin");
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
         await LoadSavesAsync();
         var listings = (await hostels.GetAllAsync()).ToList();
@@ -55,7 +58,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> Photo(int id, int position)
     {
         if (!ModelState.IsValid || position is < 0 or > 5) return NotFound();
-        var content = await hostels.GetPhotoAsync(id, position);
+        var content = await hostels.GetPhotoAsync(id, position, users.GetUserId(User), IsAdmin);
         if (content == null) return NotFound();
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(content, "image/jpeg");
@@ -64,10 +67,10 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [AllowAnonymous, HttpGet]
     public async Task<IActionResult> Details(int id)
     {
-        var hostel = await hostels.GetByIdAsync(id);
+        var hostel = await hostels.GetByIdAsync(id, users.GetUserId(User), IsAdmin);
         if (hostel == null) return NotFound();
         await LoadSavesAsync();
-        ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
+        if (!IsAdmin) ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
         return View(hostel);
     }
 
@@ -118,9 +121,6 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         return IsAjax ? PartialView("_OwnerPanel", listings) : View(listings);
     }
 
-    private static bool ValidCategory(string area, string gender) =>
-        area is ("Johar Town" or "Model Town" or "Anarkali" or "Gulberg") && gender is ("Boys" or "Girls");
-
     [HttpGet, Authorize(Roles = "Lister", Policy = "PublishHostel")]
     public async Task<IActionResult> ListHostel()
     {
@@ -131,7 +131,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [HttpGet, Authorize(Roles = "Lister", Policy = "PublishHostel")]
     public async Task<IActionResult> EditHostel(int id)
     {
-        var hostel = await hostels.GetByIdAsync(id);
+        var hostel = await hostels.GetByIdAsync(id, UserId);
         if (hostel == null || hostel.OwnerId != UserId) return NotFound();
         ViewBag.Areas = await hostels.GetAreasAsync();
         return View("ListHostel", hostel);
@@ -189,6 +189,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
             listing.Id = await hostels.AddAsync(listing, photos);
             await Task.WhenAll(updates.ListingsAsync(), updates.ActivityAsync(owner.Id));
         }
+        await updates.ReviewAsync();
         return Json(new { success = true, id = listing.Id, url = Url.Action(nameof(Details), new { id = listing.Id }) });
     }
 
@@ -197,14 +198,14 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> DeleteHostelAjax(int id)
     {
         if (!await hostels.DeleteAsync(id, UserId)) return NotFound(new { message = "Listing unavailable." });
-        await updates.ListingsAsync();
+        await Task.WhenAll(updates.ListingsAsync(), updates.ReviewAsync());
         return Json(new { success = true });
     }
 
     [Authorize(Roles = "Finder")]
     public async Task<IActionResult> Roommates()
     {
-        var posts = (await roommates.GetAllAsync()).ToList();
+        var posts = (await roommates.GetAllAsync(UserId)).ToList();
         return IsAjax ? PartialView("_RoommateList", posts) : View(posts);
     }
 
@@ -212,7 +213,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [Authorize(Roles = "Finder")]
     public async Task<IActionResult> AddRoommateAjax(RoommateInput input)
     {
-        if (!ModelState.IsValid || !ValidCategory(input.Area, input.Gender))
+        if (!ModelState.IsValid || input.Gender is not ("Boys" or "Girls") || !input.Area.Any(char.IsLetter))
             return BadRequest(new { message = "Check your university, budget and preferences." });
         var student = await users.GetUserAsync(User);
         if (student == null) return Unauthorized();
@@ -221,7 +222,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
             StudentId = student.Id, StudentName = student.FullName, University = input.University.Trim(),
             Area = input.Area, Gender = input.Gender, Budget = input.Budget, Preferences = input.Preferences.Trim()
         });
-        await updates.RoommatesAsync();
+        await Task.WhenAll(updates.RoommatesAsync(), updates.ReviewAsync());
         return Json(new { success = true, id });
     }
 
@@ -230,8 +231,24 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> DeleteRoommateAjax(int id)
     {
         if (!await roommates.DeleteAsync(id, UserId)) return NotFound(new { message = "Post unavailable." });
-        await updates.RoommatesAsync();
+        await Task.WhenAll(updates.RoommatesAsync(), updates.ReviewAsync());
         return Json(new { success = true });
+    }
+
+    [HttpPost, Authorize(Roles = "Finder")]
+    public async Task<IActionResult> ContactRoommateAjax(int id, string? message)
+    {
+        message = message?.Trim();
+        if (string.IsNullOrEmpty(message) || message.Length > 500)
+            return BadRequest(new { message = "Enter a message of up to 500 characters." });
+        var student = await users.GetUserAsync(User);
+        if (student == null) return Unauthorized();
+        var thread = await inquiries.AddAsync(new Inquiry {
+            RoommateId = id, StudentId = student.Id, StudentName = student.FullName, Message = message
+        });
+        if (thread == null) return NotFound(new { message = "This student is unavailable." });
+        await updates.InquiriesAsync(thread.OwnerId, student.Id, thread.Id);
+        return Json(new { url = Url.Action(nameof(Messages), new { id = thread.Id }) });
     }
 
     [Authorize(Roles = "Finder,Lister")]

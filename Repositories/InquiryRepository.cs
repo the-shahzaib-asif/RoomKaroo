@@ -12,19 +12,27 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
     {
         using var conn = connections.Create();
         return (await conn.QueryAsync<Inquiry>("""
-            SELECT i.Id, i.HostelId, h.Name AS HostelName, h.OwnerName, i.StudentName,
+            SELECT i.Id, i.HostelId, i.RoommateId,
+                CASE WHEN r.Id IS NOT NULL THEN N'Roommate · ' + r.Area
+                     WHEN @owner=0 AND h.ReviewStatus<>'Approved' THEN N'Listing unavailable'
+                     ELSE h.Name END AS HostelName,
+                CASE WHEN r.StudentId=@userId THEN i.StudentName ELSE COALESCE(r.StudentName,h.OwnerName) END AS OwnerName,
+                i.StudentName,
                 COALESCE(lastMessage.Body, i.Message) AS Message,
                 COALESCE(lastMessage.CreatedAt, i.CreatedAt) AS CreatedAt,
                 CAST(CASE WHEN lastMessage.SenderId=@userId THEN 1 ELSE 0 END AS bit) AS Mine,
-                h.IsArchived AS Archived,
-                CAST(CASE WHEN h.IsArchived=1 OR h.OwnerId IS NULL OR i.StudentId IS NULL
+                COALESCE(h.IsArchived, r.IsArchived) AS Archived,
+                CAST(CASE WHEN COALESCE(h.IsArchived,r.IsArchived)=1 OR COALESCE(h.ReviewStatus,r.ReviewStatus)<>'Approved'
+                    OR COALESCE(h.OwnerId,r.StudentId) IS NULL OR i.StudentId IS NULL
                     THEN 1 ELSE 0 END AS bit) AS IsClosed,
                 (SELECT COUNT(*) FROM ChatMessages m WHERE m.InquiryId=i.Id
                     AND m.RecipientId=@userId AND m.IsRead=0) AS Unread
-            FROM Inquiries i JOIN Hostels h ON h.Id=i.HostelId
+            FROM Inquiries i
+            LEFT JOIN Hostels h ON h.Id=i.HostelId
+            LEFT JOIN Roommates r ON r.Id=i.RoommateId
             OUTER APPLY (SELECT TOP 1 Body, CreatedAt, SenderId FROM ChatMessages
                          WHERE InquiryId=i.Id ORDER BY Id DESC) lastMessage
-            WHERE (@owner=1 AND h.OwnerId=@userId) OR (@owner=0 AND i.StudentId=@userId)
+            WHERE (@owner=1 AND h.OwnerId=@userId) OR (@owner=0 AND (i.StudentId=@userId OR r.StudentId=@userId))
             ORDER BY CreatedAt DESC, i.Id DESC
             """, new { userId, owner })).AsList();
     }
@@ -46,27 +54,30 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
         using var conn = connections.Create();
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
-        // Serialize the first question for each listing so repeat inquiries reuse the conversation.
-        var ownerId = await conn.QuerySingleOrDefaultAsync<string>("""
-            SELECT OwnerId FROM Hostels WITH (UPDLOCK,HOLDLOCK) WHERE Id=@HostelId AND IsArchived=0
-            """, inquiry, tx);
+        // Lock the subject until the initial message commits. Never trust a recipient from the browser.
+        var roommate = inquiry.RoommateId.HasValue;
+        var ownerId = await conn.QuerySingleOrDefaultAsync<string>(roommate
+            ? "SELECT StudentId FROM Roommates WITH (UPDLOCK,HOLDLOCK) WHERE Id=@RoommateId AND IsArchived=0 AND ReviewStatus='Approved'"
+            : "SELECT OwnerId FROM Hostels WITH (UPDLOCK,HOLDLOCK) WHERE Id=@HostelId AND IsArchived=0 AND ReviewStatus='Approved'",
+            inquiry, tx);
         if (ownerId == null || ownerId == inquiry.StudentId) return null;
         var id = await conn.ExecuteScalarAsync<int>("""
             DECLARE @thread int = (SELECT TOP 1 Id FROM Inquiries
-               WHERE HostelId=@HostelId AND StudentId=@StudentId ORDER BY Id DESC);
+               WHERE (HostelId=@HostelId OR RoommateId=@RoommateId) AND StudentId=@StudentId ORDER BY Id DESC);
             IF @thread IS NULL
             BEGIN
-                INSERT INTO Inquiries (HostelId,StudentId,StudentName,Message,CreatedAt)
-                VALUES (@HostelId,@StudentId,@StudentName,@Message,GETDATE());
+                INSERT INTO Inquiries (HostelId,RoommateId,StudentId,StudentName,Message,CreatedAt)
+                VALUES (@HostelId,@RoommateId,@StudentId,@StudentName,@Message,GETDATE());
                 SET @thread=CONVERT(int,SCOPE_IDENTITY());
             END;
             INSERT INTO ChatMessages (InquiryId,SenderId,RecipientId,Body)
                 VALUES (@thread,@StudentId,@ownerId,@Message);
-            INSERT INTO Notifications (UserId,Title,InquiryId,IsRead)
+            IF @RoommateId IS NULL
+                INSERT INTO Notifications (UserId,Title,InquiryId,IsRead)
                 VALUES (@StudentId,N'Inquiry sent successfully',@thread,1),
                        (@ownerId,N'New inquiry from ' + @StudentName,@thread,0);
             SELECT @thread;
-            """, new { inquiry.HostelId, inquiry.StudentId, inquiry.StudentName, inquiry.Message, ownerId }, tx);
+            """, new { inquiry.HostelId, inquiry.RoommateId, inquiry.StudentId, inquiry.StudentName, inquiry.Message, ownerId }, tx);
         await tx.CommitAsync();
         return new(id, ownerId);
     }
@@ -80,10 +91,14 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
         const string insert = """
             INSERT INTO ChatMessages (InquiryId,SenderId,RecipientId,Body,ClientId)
             OUTPUT INSERTED.RecipientId
-            SELECT i.Id,@senderId,CASE WHEN @owner=1 THEN i.StudentId ELSE h.OwnerId END,@body,@clientId
-            FROM Inquiries i WITH (UPDLOCK) JOIN Hostels h WITH (HOLDLOCK) ON h.Id=i.HostelId
-            WHERE i.Id=@id AND h.IsArchived=0 AND i.StudentId<>h.OwnerId
-              AND ((@owner=1 AND h.OwnerId=@senderId) OR (@owner=0 AND i.StudentId=@senderId));
+            SELECT i.Id,@senderId,CASE WHEN i.StudentId=@senderId THEN COALESCE(h.OwnerId,r.StudentId)
+                       ELSE i.StudentId END,@body,@clientId
+            FROM Inquiries i WITH (UPDLOCK)
+            LEFT JOIN Hostels h WITH (HOLDLOCK) ON h.Id=i.HostelId
+            LEFT JOIN Roommates r WITH (HOLDLOCK) ON r.Id=i.RoommateId
+            WHERE i.Id=@id AND COALESCE(h.IsArchived,r.IsArchived)=0 AND COALESCE(h.ReviewStatus,r.ReviewStatus)='Approved'
+              AND i.StudentId<>COALESCE(h.OwnerId,r.StudentId)
+              AND ((@owner=1 AND h.OwnerId=@senderId) OR (@owner=0 AND (i.StudentId=@senderId OR r.StudentId=@senderId)));
             """;
         for (int attempt = 0; ; attempt++)
         {
