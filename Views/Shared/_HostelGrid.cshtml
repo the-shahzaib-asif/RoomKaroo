@@ -1,0 +1,13 @@
+@model List<Hostel>
+@if (!Model.Any())
+{
+    <div class="col-12">
+        <div class="riq-box text-center py-5 text-secondary">
+            @(ViewBag.Filtered == true ? "No hostels match these filters." : "No hostels listed yet.")
+        </div>
+    </div>
+}
+@foreach (var item in Model)
+{
+    <partial name="_HostelCard" model="item" />
+}

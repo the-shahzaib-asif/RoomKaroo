@@ -1,38 +1,37 @@
-﻿@model List<RoomIQ.Models.Hostel>
+@model List<RoomIQ.Models.Hostel>
 @{
     ViewData["Title"] = "Home";
 }
 
-@section PageBanner {
-    <div style="background: var(--bg-subtle); border-bottom: 1px solid var(--border);" class="py-2 text-center small text-secondary">
-        Lahore Student Hostels • Direct Owner Contact • No Middlemen
-    </div>
-}
 
 <div class="container mt-5">
-    <div class="riq-box p-5 mb-5 text-center">
+    <div class="riq-box hero mb-4 text-center">
         <span class="riq-tag mb-3 d-inline-block">Student Housing in Lahore</span>
-        <h1 class="fw-bold mb-3" style="font-size: 2.5rem; letter-spacing: -0.03em;">
-            Find your next hostel room without middlemen.
+        <h1 class="fw-bold mb-3" >
+            Find a hostel near campus.
         </h1>
         <p class="text-secondary mx-auto mb-4" style="max-width: 560px;">
-            Search hostels by area, budget, and gender. View full amenities and contact hostel owners directly on WhatsApp.
+            Compare rent, facilities and available beds across Lahore. Sign in to save hostels and send inquiries.
         </p>
-        <div class="d-flex justify-content-center gap-3">
+        <div class="d-flex flex-wrap justify-content-center gap-2">
             <a asp-controller="Home" asp-action="FinderHome" class="btn-dark-riq px-4 py-2">Browse Hostels</a>
-            <a asp-controller="Account" asp-action="Signup" class="btn-outline-riq px-4 py-2">List Your Hostel</a>
+            @if (User.IsInRole("Finder"))
+            {
+                <a asp-action="Roommates" class="btn-outline-riq px-4 py-2">Find roommates</a>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Signup" asp-route-userRole="Lister" class="btn-outline-riq px-4 py-2">List your hostel</a>
+            }
         </div>
     </div>
 
     <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="fw-bold mb-0">Featured Hostels</h4>
+        <h4 class="fw-bold mb-0">Latest hostels</h4>
         <a asp-controller="Home" asp-action="FinderHome" class="small text-decoration-none">View all →</a>
     </div>
 
-    <div class="row g-4">
-        @foreach (var h in Model)
-        {
-            <partial name="_HostelCard" model="h" />
-        }
+    <div class="row g-4" id="featured" data-refresh="ListingsChanged">
+        <partial name="_HostelGrid" model="Model" />
     </div>
 </div>

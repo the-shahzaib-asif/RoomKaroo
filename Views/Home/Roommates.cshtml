@@ -1,4 +1,4 @@
-﻿@model List<RoomIQ.Models.RoommatePost>
+@model List<RoomIQ.Models.RoommatePost>
 @{
     ViewData["Title"] = "Roommates";
 }
@@ -7,9 +7,11 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <h2 class="fw-bold mb-1">Roommate Finder</h2>
-            <p class="text-secondary small mb-4">Split rent with fellow university students in Lahore.</p>
+            <p class="text-secondary small mb-4">Find students with similar budgets and living preferences.</p>
+            <a class="btn-dark-riq mb-3 d-lg-none" href="#roommateForm">Post an ad</a>
 
-            <div id="roommateList" class="d-flex flex-column gap-3">
+            <div id="roommateList" data-refresh="RoommatesChanged" class="d-flex flex-column gap-3">
+                @if (!Model.Any()) { <p class="riq-box text-secondary">No ads yet. Post one to get started.</p> }
                 @foreach (var p in Model)
                 {
                     <partial name="_RoommateCard" model="p" />
@@ -20,19 +22,15 @@
         <div class="col-lg-4">
             <div class="riq-box">
                 <h5 class="fw-bold mb-3">Post Roommate Ad</h5>
-                <form id="roommateForm">
+                <form id="roommateForm" method="post" asp-action="AddRoommateAjax">
                     <div class="mb-2">
-                        <label class="riq-label">Your Name</label>
-                        <input name="StudentName" class="riq-input" required />
-                    </div>
-                    <div class="mb-2">
-                        <label class="riq-label">University</label>
-                        <input name="University" class="riq-input" placeholder="PUCIT" required />
+                        <label for="University" class="riq-label">University</label>
+                        <input id="University" name="University" maxlength="120" class="riq-input" placeholder="PUCIT" required />
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
-                            <label class="riq-label">Area</label>
-                            <select name="Area" class="riq-input">
+                            <label for="Area" class="riq-label">Area</label>
+                        <select id="Area" name="Area" class="riq-input">
                                 <option>Johar Town</option>
                                 <option>Model Town</option>
                                 <option>Anarkali</option>
@@ -40,24 +38,20 @@
                             </select>
                         </div>
                         <div class="col-6">
-                            <label class="riq-label">Gender</label>
-                            <select name="Gender" class="riq-input">
+                            <label for="Gender" class="riq-label">Gender</label>
+                        <select id="Gender" name="Gender" class="riq-input">
                                 <option>Boys</option>
                                 <option>Girls</option>
                             </select>
                         </div>
                     </div>
                     <div class="mb-2">
-                        <label class="riq-label">Budget (PKR)</label>
-                        <input name="Budget" type="number" min="1" class="riq-input" required />
-                    </div>
-                    <div class="mb-2">
-                        <label class="riq-label">WhatsApp Number</label>
-                        <input name="WhatsApp" class="riq-input" placeholder="923001234567" required />
+                        <label for="Budget" class="riq-label">Budget (PKR)</label>
+                        <input id="Budget" name="Budget" type="number" min="1" class="riq-input" required />
                     </div>
                     <div class="mb-3">
-                        <label class="riq-label">Preferences</label>
-                        <textarea name="Preferences" rows="2" class="riq-input" required></textarea>
+                        <label for="Preferences" class="riq-label">Preferences</label>
+                        <textarea id="Preferences" name="Preferences" maxlength="400" rows="2" class="riq-input" required></textarea>
                     </div>
                     <button type="submit" class="btn-dark-riq w-100">Publish Post</button>
                 </form>
@@ -65,34 +59,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        $("#roommateForm").submit(function (e) {
-            e.preventDefault();
-            $.post("/Home/AddRoommateAjax", $(this).serialize(), function (res) {
-                if (res.success) {
-                    var p = res.data;
-                    var card = `<div class="riq-box">
-                        <div class="d-flex justify-content-between mb-1">
-                            <div>
-                                <h5 class="fw-bold mb-0">${esc(p.studentName)}</h5>
-                                <span class="small text-secondary">${esc(p.university)} • ${esc(p.area)}</span>
-                            </div>
-                            <span class="riq-tag align-self-start">${esc(p.gender)}</span>
-                        </div>
-                        <p class="small my-2">${esc(p.preferences)}</p>
-                        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                            <span class="small fw-semibold">Budget: Rs. ${Number(p.budget).toLocaleString()}/mo</span>
-                            <a href="https://wa.me/${encodeURIComponent(p.whatsApp)}" target="_blank" class="btn-wa-riq py-1 px-3">WhatsApp</a>
-                        </div>
-                    </div>`;
-                    $("#roommateList").prepend(card);
-                    $("#roommateForm")[0].reset();
-                }
-            }).fail(function (xhr) {
-                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not publish your post. Please try again.");
-            });
-        });
-    </script>
-}

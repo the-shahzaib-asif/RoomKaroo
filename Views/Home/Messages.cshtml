@@ -1,125 +1,46 @@
+@model List<Inquiry>
 @{
     ViewData["Title"] = "Messages";
-    var conversations = ViewBag.Conversations as List<RoomIQ.Models.Inquiry> ?? new List<RoomIQ.Models.Inquiry>();
-    var role = ViewBag.Role as string ?? "Finder";
-    bool isLister = role == "Lister";
+    bool owner = User.IsInRole("Lister");
+    int.TryParse(ViewContext.RouteData.Values["id"]?.ToString(), out var selectedId);
+    var selected = Model.FirstOrDefault(i => i.Id == selectedId) ?? Model.FirstOrDefault();
 }
 
 <div class="container mt-4">
-    <div class="mb-3">
-        <h2 class="fw-bold mb-1">Messages</h2>
-        <p class="text-secondary small mb-0">
-            @(isLister
-                ? "Talk to students who inquired about your hostels."
-                : "Talk to hostel owners about your inquiries.")
-        </p>
-    </div>
-
-    <div class="riq-box p-0 chat-shell">
-        <div class="row g-0 chat-body">
-            <!-- Conversations list -->
-            <div class="col-md-4 col-lg-3 chat-side">
-                <div class="chat-side-head">Conversations</div>
-                <div class="chat-contacts" id="chatContacts">
-                    @foreach (var c in conversations)
-                    {
-                        var contactName = isLister ? c.StudentName : c.HostelName;
-                        var contactSub = isLister ? "About " + c.HostelName : "Hostel owner";
-                        var initial = string.IsNullOrWhiteSpace(contactName) ? "?" : contactName.Trim().Substring(0, 1).ToUpper();
-                        var time = c.CreatedAt.ToString("HH:mm");
-                        <button type="button" class="chat-contact" data-id="@c.Id"
-                                data-name="@contactName"
-                                data-sub="@contactSub"
-                                data-msg="@c.Message"
-                                data-time="@time">
-                            <span class="chat-avatar">@initial</span>
-                            <span class="chat-contact-body">
-                                <span class="d-flex justify-content-between align-items-center gap-2">
-                                    <span class="fw-semibold chat-contact-name text-truncate">@contactName</span>
-                                    <span class="small text-secondary text-nowrap">@time</span>
-                                </span>
-                                <span class="small text-secondary text-truncate d-block">@c.Message</span>
-                            </span>
-                        </button>
-                    }
-                    @if (!conversations.Any())
-                    {
-                        <div class="chat-empty">
-                            <div style="font-size: 1.6rem; margin-bottom: 0.4rem;">💬</div>
-                            @(isLister
-                                ? "No inquiries yet. Students will appear here when they contact you."
-                                : "No messages yet. Send an inquiry from a hostel page to start chatting.")
-                        </div>
-                    }
-                </div>
+    <h1 class="h2 fw-bold">Messages</h1>
+    <p class="text-secondary">@(owner ? "Inquiries about your hostels" : "Inquiries you sent to hostel owners")</p>
+    <section id="inbox" data-refresh="InquiriesChanged ListingsChanged">
+        @if (selected == null)
+        {
+            <div class="riq-box py-5 text-center">
+                <h2 class="h5 fw-bold">No inquiries yet</h2>
+                <p class="text-secondary">@(owner ? "Student inquiries will appear here when someone asks about your listing." : "Open a hostel and send your first question.")</p>
+                <a asp-action="@(owner ? "ListerDashboard" : "FinderHome")" class="btn-dark-riq">@(owner ? "Manage listings" : "Explore hostels")</a>
             </div>
-
-            <!-- Thread -->
-            <div class="col-md-8 col-lg-9 chat-main">
-                <div class="chat-head">
-                    <span class="chat-avatar" id="chatAvatar">💬</span>
-                    <div style="min-width: 0;">
-                        <div class="fw-bold" id="chatTitle">Select a conversation</div>
-                        <div class="small text-secondary" id="chatSub"></div>
-                    </div>
-                </div>
-                <div class="chat-thread" id="chatThread">
-                    <div class="chat-empty">Select a conversation from the list to start chatting.</div>
-                </div>
-                <div class="chat-compose">
-                    <input id="chatInput" class="riq-input chat-input" placeholder="Type a message..." />
-                    <button type="button" class="chat-send-btn" id="chatSend" title="Send">
-                        <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                            <path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" />
-                        </svg>
-                    </button>
-                </div>
+        }
+        else
+        {
+            <div class="inbox-grid riq-box p-0">
+                <nav class="inbox-side" aria-label="Inquiries">
+                    <h2 class="riq-label p-3 mb-0">@(owner ? "Received" : "Sent") · @Model.Count</h2>
+                    @foreach (var item in Model)
+                    {
+                        <a asp-action="Messages" asp-route-id="@item.Id" asp-fragment="reading"
+                           class="inbox-link @(item.Id == selected.Id ? "selected" : "")" aria-current="@(item.Id == selected.Id ? "true" : "false")">
+                            <strong class="text-truncate">@(owner ? item.StudentName : item.HostelName)</strong>
+                            <span class="small text-truncate">@item.Message</span>
+                            <small>@item.CreatedAt.ToString("dd MMM · h:mm tt")</small>
+                        </a>
+                    }
+                </nav>
+                <article class="inbox-reading" id="reading">
+                    <span class="riq-tag">@(owner ? "Received inquiry" : "Sent inquiry")</span>
+                    <h2 class="h4 fw-bold mt-3 mb-1">@selected.HostelName</h2>
+                    <div class="small text-secondary">@(owner ? $"From {selected.StudentName}" : $"To {selected.OwnerName}") · @selected.CreatedAt.ToString("dd MMM yyyy, h:mm tt")</div>
+                    <p class="inbox-message">@selected.Message</p>
+                    <a asp-action="Details" asp-route-id="@selected.HostelId" class="btn-outline-riq">View hostel</a>
+                </article>
             </div>
-        </div>
-    </div>
+        }
+    </section>
 </div>
-
-@section Scripts {
-    <script>
-        $(document).on("click", ".chat-contact", function () {
-            var name = $(this).data("name");
-            var sub = $(this).data("sub");
-            var msg = $(this).data("msg");
-            var time = $(this).data("time");
-            var initial = name ? name.charAt(0).toUpperCase() : "?";
-
-            $("#chatTitle").text(name);
-            $("#chatSub").text(sub);
-            $("#chatAvatar").text(initial);
-            $("#chatContacts .chat-contact").removeClass("active");
-            $(this).addClass("active");
-
-            var html =
-                '<div class="chat-msg them"><div class="chat-bubble">' + esc(msg) + '</div><div class="chat-time">' + esc(time) + '</div></div>' +
-                '<div class="chat-msg me"><div class="chat-bubble">Thank you for reaching out! Please share more details and I will get back to you.</div><div class="chat-time">Just now</div></div>';
-
-            $("#chatThread").html(html);
-            $("#chatInput").prop("disabled", false);
-            $("#chatSend").prop("disabled", false);
-            $("#chatInput").focus();
-        });
-
-        $("#chatSend").click(function () {
-            var text = $("#chatInput").val().trim();
-            if (!text) return;
-
-            $("#chatThread .chat-empty").remove();
-            $("#chatThread").append(
-                '<div class="chat-msg me"><div class="chat-bubble">' + esc(text) + '</div><div class="chat-time">Just now</div></div>');
-            $("#chatInput").val("");
-            $("#chatThread").scrollTop($("#chatThread")[0].scrollHeight);
-        });
-
-        $("#chatInput").on("keydown", function (e) {
-            if (e.key === "Enter") {
-                e.preventDefault();
-                $("#chatSend").click();
-            }
-        });
-    </script>
-}

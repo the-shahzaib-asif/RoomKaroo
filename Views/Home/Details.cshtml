@@ -1,35 +1,33 @@
-﻿@model RoomIQ.Models.Hostel
+@model RoomIQ.Models.Hostel
 @{
     ViewData["Title"] = Model.Name;
     bool isSaved = ViewBag.IsSaved ?? false;
     var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
     var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
-    var waText = System.Net.WebUtility.UrlEncode($"Assalam-o-Alaikum {Model.OwnerName}, I saw '{Model.Name}' ({Model.Area}) on RoomKaroo and wanted to ask about room availability.");
-    var waUrl = $"https://wa.me/{Model.WhatsApp}?text={waText}";
     var mapUrl = $"https://www.google.com/maps/search/?api=1&query={System.Net.WebUtility.UrlEncode(Model.Address)}";
 }
 
 <div class="container mt-4">
     <div class="mb-3">
-        <a asp-action="FinderHome" class="text-secondary text-decoration-none small fw-medium">← Back to all hostels</a>
+        <a asp-action="FinderHome" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "Owner dashboard" : "All hostels")</a>
     </div>
 
     <div class="row g-4">
         <!-- Left Main Property Details -->
         <div class="col-lg-8">
             <div class="riq-card" style="height: auto;">
-                <img src="@Model.ImageUrl" alt="@Model.Name" style="width: 100%; height: 390px; object-fit: cover; border-bottom: 1px solid var(--border);" />
+                <img src="@Model.ImageUrl" alt="@Model.Name" class="detail-photo" />
                 <div class="p-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                        <div class="d-flex gap-2">
+                        <div class="d-flex flex-wrap gap-2">
                             <span class="riq-tag">@Model.Gender Hostel</span>
                             <span class="riq-tag">@Model.Area, Lahore</span>
-                            <span class="riq-tag">@Model.AvailableBeds Beds Available</span>
+                            <span class="riq-tag">@(Model.AvailableBeds == 0 ? "Full" : $"{Model.AvailableBeds} bed{(Model.AvailableBeds == 1 ? "" : "s")} available")</span>
                         </div>
                         @if (ViewBag.CanSave)
                         {
-                            <button type="button" id="btnDetailSave" class="btn-outline-riq py-1 px-3 small" data-id="@Model.Id">
-                                @(isSaved ? "Saved" : "Save Hostel")
+                            <button type="button" id="btnDetailSave" class="btn-save btn-outline-riq py-1 px-3 small" data-id="@Model.Id">
+                                @(isSaved ? "Saved" : "Save")
                             </button>
                         }
                     </div>
@@ -68,30 +66,30 @@
                         <span class="text-secondary">Managed By</span>
                         <span class="fw-semibold">@Model.OwnerName</span>
                     </div>
-                    <div class="d-flex justify-content-between py-1">
-                        <span class="text-secondary">Vacancy</span>
-                        <span class="fw-semibold">@Model.AvailableBeds Seats Left</span>
-                    </div>
                 </div>
-
-                <a href="@waUrl" target="_blank" class="btn-wa-riq w-100 text-center py-2 mb-4">
-                    Contact Owner on WhatsApp
-                </a>
-
-                <div class="pt-3 border-top">
-                    <h6 class="fw-bold mb-2">Send a Quick Inquiry</h6>
-                    <div class="mb-2">
-                        <input id="inqName" class="riq-input" placeholder="Your Full Name" />
-                    </div>
-                    <div class="mb-2">
-                        <input id="inqPhone" class="riq-input" placeholder="Your Phone / WhatsApp" />
-                    </div>
-                    <div class="mb-2">
-                        <textarea id="inqMsg" rows="2" class="riq-input" placeholder="Ask about room sharing, mess, or visit timing..."></textarea>
-                    </div>
-                    <button type="button" id="btnSendInq" class="btn-dark-riq w-100">Send Inquiry</button>
-                    <div id="inqFeedback" class="small mt-2 text-center"></div>
-                </div>
+                @if (User.IsInRole("Finder") && Model.OwnerId != null)
+                {
+                    <form id="inquiryForm" class="pt-3 border-top" asp-action="SendInquiryAjax" method="post">
+                        <input type="hidden" name="hostelId" value="@Model.Id" />
+                        <label for="inqMsg" class="fw-bold mb-2">Ask the owner</label>
+                        <textarea id="inqMsg" name="message" maxlength="500" rows="3" required class="riq-input mb-2" placeholder="Ask about meals, visits or availability"></textarea>
+                        <button class="btn-dark-riq w-100">Send inquiry</button>
+                        <p id="inqFeedback" class="small mt-2 mb-0" role="status"></p>
+                        <a asp-action="Messages" class="small">View sent inquiries</a>
+                    </form>
+                }
+                else if (User.Identity?.IsAuthenticated != true)
+                {
+                    <a asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path" class="btn-dark-riq w-100">Sign in to inquire</a>
+                }
+                else if (User.IsInRole("Lister"))
+                {
+                    <a asp-action="ListerDashboard" class="btn-outline-riq w-100 text-center">Owner dashboard</a>
+                }
+                else
+                {
+                    <p class="small text-secondary">Owner unavailable for inquiries.</p>
+                }
             </div>
         </div>
     </div>
@@ -110,39 +108,3 @@
         </div>
     }
 </div>
-
-@section Scripts {
-    <script>
-        $("#btnDetailSave").click(function () {
-            var btn = $(this);
-            $.post("/Home/ToggleSaveAjax", { hostelId: btn.data("id") }, function (res) {
-                btn.text(res.saved ? "Saved" : "Save Hostel");
-            }).fail(function (xhr) {
-                alert(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not save this hostel. Please try again.");
-            });
-        });
-
-        $("#btnSendInq").click(function () {
-            var payload = {
-                hostelId: @Model.Id,
-                studentName: $("#inqName").val(),
-                phone: $("#inqPhone").val(),
-                message: $("#inqMsg").val()
-            };
-
-            $.ajax({
-                url: "/Home/SendInquiryAjax",
-                type: "POST",
-                contentType: "application/json",
-                data: JSON.stringify(payload),
-                success: function (res) {
-                    $("#inqFeedback").removeClass("text-danger").addClass("text-success").text(res.message);
-                    $("#inqName, #inqPhone, #inqMsg").val("");
-                },
-                error: function (xhr) {
-                    $("#inqFeedback").removeClass("text-success").addClass("text-danger").text(xhr.responseJSON && xhr.responseJSON.message ? xhr.responseJSON.message : "Could not send your inquiry. Please try again.");
-                }
-            });
-        });
-    </script>
-}

@@ -1,114 +1,62 @@
 @using Microsoft.AspNetCore.Identity
-@using RoomIQ.Models
-@inject SignInManager<ApplicationUser> SignInManager
-@inject UserManager<ApplicationUser> UserManager
+@inject UserManager<ApplicationUser> Users
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
-    ApplicationUser? currentUser = SignInManager.IsSignedIn(User) ? await UserManager.GetUserAsync(User) : null;
-    bool isLister = User.IsInRole("Lister");
+    var currentUser = User.Identity?.IsAuthenticated == true ? await Users.GetUserAsync(User) : null;
+    bool owner = User.IsInRole("Lister");
+    var page = ViewContext.RouteData.Values["action"]?.ToString();
 }
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - RoomKaroo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
+    <title>@ViewData["Title"] · RoomKaroo</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
-    @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body data-save="@Url.Action("ToggleSaveAjax", "Home")">
     <header class="riq-nav sticky-top">
-        <div class="container d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-3">
-                <a class="riq-logo" asp-controller="Home" asp-action="@(isLister ? "ListerDashboard" : "Index")">RoomKaroo</a>
-                <nav class="d-none d-md-flex gap-1">
-                    @if (isLister)
-                    {
-                        <a class="riq-link" asp-controller="Home" asp-action="ListerDashboard">Owner Dashboard</a>
-                        <a class="riq-link" asp-controller="Home" asp-action="Messages">Messages</a>
-                    }
-                    else
-                    {
-                        <a class="riq-link" asp-controller="Home" asp-action="Index">Home</a>
-                        <a class="riq-link" asp-controller="Home" asp-action="FinderHome">Explore Hostels</a>
-                        @if (User.IsInRole("Finder"))
-                        {
-                            <a class="riq-link" asp-controller="Home" asp-action="Roommates">Roommates</a>
-                            <a class="riq-link" asp-controller="Home" asp-action="Messages">Messages</a>
-                        }
-                    }
-                </nav>
-            </div>
-
-            <div class="d-flex align-items-center justify-content-end flex-wrap gap-2">
+        <div class="container nav-frame">
+            <a class="riq-logo" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">Room<span>Karoo</span></a>
+            <nav aria-label="Main" class="main-links">
+                <partial name="_Navigation" model="page" />
+            </nav>
+            <div class="account-links">
                 @if (currentUser != null)
                 {
-                    <span class="riq-tag me-1 text-nowrap d-none d-sm-inline-flex">@currentUser.FullName • @(isLister ? "Hostel Owner" : "Student")</span>
-                    <form method="post" asp-controller="Account" asp-action="Logout"><button class="btn-outline-riq py-1 px-3" >Logout</button></form>
+                    <span class="profile-name" title="@currentUser.FullName">@currentUser.FullName · @(owner ? "Owner" : "Student")</span>
+                    <form method="post" asp-controller="Account" asp-action="Logout">
+                        <button class="btn-outline-riq py-1 px-3">Log out</button>
+                    </form>
                 }
                 else
                 {
                     <a class="riq-link" asp-controller="Account" asp-action="Login">Login</a>
-                    <a class="btn-dark-riq py-1 px-3" asp-controller="Account" asp-action="Signup">Sign Up</a>
+                    <a class="btn-dark-riq py-1 px-3" asp-controller="Account" asp-action="Signup">Sign up</a>
                 }
             </div>
         </div>
     </header>
-
-    @await RenderSectionAsync("PageBanner", required: false)
-
-    <main class="pb-5">
+    <main>
+        <div id="feedback" class="riq-notice" role="status" hidden></div>
         @RenderBody()
     </main>
-
     <footer class="rq-footer">
-        <div class="container">
-            <div class="row g-3 py-4">
-                <div class="col-md-4">
-                    <div class="rq-footer-logo mb-1">RoomKaroo</div>
-                    <p class="small rq-footer-text mb-0" style="max-width: 280px;">
-                        Find student hostels near PUCIT and other Lahore universities.
-                        Direct owner contact — no middlemen, no commission.
-                    </p>
-                </div>
-                <div class="col-6 col-md-4">
-                    <h6 class="rq-footer-heading">Quick Links</h6>
-                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
-                        <li><a asp-controller="Home" asp-action="Index" class="rq-footer-link">Home</a></li>
-                        <li><a asp-controller="Home" asp-action="FinderHome" class="rq-footer-link">Explore Hostels</a></li>
-                        <li><a asp-controller="Home" asp-action="Roommates" class="rq-footer-link">Roommates</a></li>
-                        @if (currentUser != null)
-                        {
-                            <li><a asp-controller="Home" asp-action="Messages" class="rq-footer-link">Messages</a></li>
-                            <li><form method="post" asp-controller="Account" asp-action="Logout"><button  class="rq-footer-link">Logout</button></form></li>
-                        }
-                        else
-                        {
-                            <li><a asp-controller="Account" asp-action="Login" class="rq-footer-link">Login</a></li>
-                            <li><a asp-controller="Account" asp-action="Signup" class="rq-footer-link">Sign Up</a></li>
-                        }
-                    </ul>
-                </div>
-                <div class="col-6 col-md-4">
-                    <h6 class="rq-footer-heading">Areas Covered</h6>
-                    <ul class="list-unstyled small rq-footer-text d-flex flex-column gap-2 mb-0">
-                        <li>Johar Town</li>
-                        <li>Model Town</li>
-                        <li>Gulberg</li>
-                        <li>Anarkali</li>
-                    </ul>
-                </div>
-            </div>
-            <div class="rq-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-1 small">
-                <span>© @DateTime.Now.Year RoomKaroo. All rights reserved.</span>
-                <span>Made with ❤️ for Pakistani students</span>
-            </div>
+        <div class="container footer-row">
+            <span>© @DateTime.Now.Year RoomKaroo</span>
+            <nav aria-label="Footer"><partial name="_Navigation" model="page" /></nav>
+            @if (ViewContext.RouteData.Values["controller"]?.ToString() == "Home" && page != "Error")
+            {
+                <span id="liveStatus" data-hub="@Url.Content("~/hubs/room")" aria-live="polite">Connecting…</span>
+            }
         </div>
     </footer>
-
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
+    <script src="~/js/live.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

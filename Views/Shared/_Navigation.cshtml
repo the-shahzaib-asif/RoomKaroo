@@ -1,0 +1,16 @@
+@model string
+@{
+    var links = new List<(string Action, string Text)>();
+    if (User.IsInRole("Lister")) links.Add(("ListerDashboard", "Dashboard"));
+    else
+    {
+        links.Add(("Index", "Home"));
+        links.Add(("FinderHome", "Explore"));
+        if (User.IsInRole("Finder")) links.Add(("Roommates", "Roommates"));
+    }
+    if (User.Identity?.IsAuthenticated == true) links.Add(("Messages", "Messages"));
+}
+@foreach (var link in links)
+{
+    <a class="riq-link" asp-controller="Home" asp-action="@link.Action" aria-current="@(Model == link.Action ? "page" : null)">@link.Text</a>
+}
