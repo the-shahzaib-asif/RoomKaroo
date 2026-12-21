@@ -1,4 +1,3 @@
-// Microsoft jQuery Unobtrusive Ajax submits the forms and replaces data-ajax-update targets.
 (() => {
     // Keep cards legible if an external photo fails, including newly refreshed panels.
     document.addEventListener("error", event => {
@@ -21,7 +20,7 @@
         noticeTimer = setTimeout(() => feedback.hidden = true, 4200);
     }
 
-    // Capture the submit before Unobtrusive Ajax, including keyboard submissions on live panels.
+    // Confirm submissions from both static and refreshed panels before calling fetch.
     const dialog = document.getElementById("confirmAction");
     const accept = document.getElementById("acceptAction");
     let awaiting;
@@ -45,81 +44,118 @@
         awaiting.confirmed = false;
     };
 
-    function filter() {
+    const headers = { "X-Requested-With": "XMLHttpRequest" };
+    let currentRequest;
+
+    // Only the results panel is replaced. A slow response cannot undo a newer search.
+    async function loadPanel() {
         clearTimeout(filterTimer);
-        const valid = filters.checkValidity();
-        document.getElementById("filterAlert").textContent = valid ? "" : "Enter a positive whole number for rent.";
-        if (valid) filters.requestSubmit();
+        currentRequest?.abort();
+        if (!filters && !panel) return;
+        const controller = currentRequest = new AbortController();
+        const url = new URL((filters || panel).dataset.url, location.href);
+        const target = document.getElementById(filters ? "hostelGrid" : panel.dataset.target);
+        if (filters) {
+            const price = document.getElementById("filterPrice");
+            const valid = price.checkValidity();
+            document.getElementById("filterAlert").textContent = valid ? "" : "Enter a positive whole number for rent.";
+            if (!valid) return;
+            url.searchParams.set("search", document.getElementById("searchBox").value.trim());
+            url.searchParams.set("area", document.getElementById("filterArea").value);
+            url.searchParams.set("gender", filters.querySelector("input[name=gender]:checked").value);
+            if (price.value) url.searchParams.set("maxPrice", price.value);
+            if (document.getElementById("savedOnly")?.checked) url.searchParams.set("savedOnly", "true");
+        } else if (panel.dataset.target === "threadContent") {
+            if (panel.dataset.thread) url.searchParams.set("id", panel.dataset.thread);
+            url.searchParams.set("take", panel.dataset.take);
+        }
+
+        target.setAttribute("aria-busy", "true");
+        try {
+            const response = await fetch(url, { headers, signal: controller.signal });
+            if (!response.ok || response.redirected) throw new Error();
+            const html = await response.text();
+            if (controller.signal.aborted) return;
+            Room.capture?.();
+            target.innerHTML = html;
+            if (filters) {
+                const count = target.querySelectorAll(".riq-card").length;
+                document.getElementById("resultCount").textContent = count + (count === 1 ? " hostel found" : " hostels found");
+            } else Room.history?.();
+        } catch (error) {
+            if (error.name !== "AbortError") notify("Could not refresh this section. Please try again.", true);
+        } finally {
+            if (currentRequest === controller) target.removeAttribute("aria-busy");
+        }
     }
 
     function refresh() {
         clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(() => {
-            if (filters) filter();
-            else panel?.requestSubmit();
-        }, 90);
+        refreshTimer = setTimeout(loadPanel, 90);
     }
+    window.Room = { notify, refresh, loadPanel };
 
-    // Callbacks are resolved by name from the Razor forms' data-ajax attributes.
-    window.Room = {
-        notify, refresh,
-        begin(xhr) {
-            if (this.method === "get") {
-                this.pending?.abort();
-                Room.capture?.();
-            } else {
-                if (this.pending) return false;
-                this.querySelector("button").disabled = true;
+    // FormData carries the Razor antiforgery token and any selected photos.
+    document.addEventListener("submit", async event => {
+        const form = event.target;
+        if (!form.dataset.operation) return;
+        event.preventDefault();
+        if (form.hasAttribute("aria-busy")) return;
+        const button = form.querySelector("button[type=submit]") || form.querySelector("button");
+        form.setAttribute("aria-busy", "true");
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, { method: "POST", headers, body: new FormData(form) });
+            const result = await response.json().catch(() => null);
+            if (!response.ok || !result) {
+                notify(result?.message || "Could not complete the request. Please try again.", true);
+                return;
             }
-            this.pending = xhr;
-            this.setAttribute("aria-busy", "true");
-        },
-        done(xhr) {
-            if (this.pending !== xhr) return;
-            this.pending = null;
-            this.removeAttribute("aria-busy");
-            if (this.method === "post") this.querySelector("button").disabled = false;
-        },
-        failed(xhr) {
-            if (xhr.statusText === "abort") return;
-            notify(xhr.responseJSON?.message || "Could not complete the request. Refresh and try again.", true);
-        },
-        filtered() {
-            const count = document.querySelectorAll("#hostelGrid .riq-card").length;
-            document.getElementById("resultCount").textContent = count + (count === 1 ? " hostel found" : " hostels found");
-        },
-        saved(result) {
-            const button = this.querySelector(".btn-save");
-            button.textContent = result.saved ? "Saved" : "Save";
-            button.setAttribute("aria-pressed", String(result.saved));
-            if (filters && (filters.pending || filters.elements.savedOnly.checked)) refresh();
-        },
-        inquired(result) {
-            this.reset();
-            const status = document.getElementById("inqFeedback");
-            status.textContent = "Inquiry sent to the owner.";
-            status.classList.add("fw-semibold");
-            document.getElementById("openChat").href = result.url;
-        },
-        published() {
-            this.reset();
-            if (this.id !== "addHostelForm") notify("Roommate ad published.");
-            else if (!Room.online) notify("Hostel listed successfully.");
-            refresh();
-        },
-        removed() {
-            notify(this.closest("#ownerPanel") ? "Listing removed. Your conversations are still available." : "Ad deleted.");
-            refresh();
+            switch (form.dataset.operation) {
+                case "saved":
+                    button.setAttribute("aria-pressed", String(result.saved));
+                    button.title = result.saved ? "Remove from saved" : "Save hostel";
+                    if (filters && (document.getElementById("savedOnly")?.checked ||
+                        document.getElementById("hostelGrid").hasAttribute("aria-busy"))) refresh();
+                    break;
+                case "inquired":
+                    form.reset();
+                    document.getElementById("inqFeedback").textContent = "Inquiry sent to the owner.";
+                    document.getElementById("openChat").href = result.url;
+                    break;
+                case "published":
+                    form.reset();
+                    if (form.id === "roommateForm") notify("Roommate ad published.");
+                    else if (!Room.online) notify("Hostel listed successfully.");
+                    refresh();
+                    break;
+                case "removed":
+                    notify(form.closest("#ownerPanel") ? "Listing removed. Your conversations are still available." : "Ad deleted.");
+                    refresh();
+                    break;
+            }
+        } catch {
+            notify("Could not confirm the change. Please check your connection.", true);
+        } finally {
+            button.disabled = false;
+            form.removeAttribute("aria-busy");
         }
-    };
+    });
 
     filters?.addEventListener("input", event => {
-        filters.pending?.abort();
+        currentRequest?.abort();
         clearTimeout(filterTimer);
-        if (event.target.matches("input[type=search], input[type=number]")) filterTimer = setTimeout(filter, 200);
-        else filter();
+        if (event.target.matches("input[type=search], input[type=number]")) filterTimer = setTimeout(loadPanel, 200);
+        else loadPanel();
     });
-    filters?.addEventListener("reset", () => setTimeout(filter, 0));
+    filters?.querySelector(".reset-filters").addEventListener("click", () => {
+        for (const input of filters.querySelectorAll("input,select")) {
+            if (input.type === "radio" || input.type === "checkbox") input.checked = input.defaultChecked;
+            else if (input.tagName === "SELECT") input.selectedIndex = 0;
+            else input.value = "";
+        }
+        loadPanel();
+    });
     document.getElementById("inqMsg")?.addEventListener("input", () => {
         document.getElementById("inqFeedback").textContent = "";
     });

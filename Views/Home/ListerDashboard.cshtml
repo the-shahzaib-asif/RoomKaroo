@@ -16,8 +16,7 @@
             <div class="riq-box">
                 <h2 class="h5 fw-bold mb-3">Add a new hostel</h2>
                 <form id="addHostelForm" asp-action="AddHostelAjax" method="post"
-                      data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
-                      data-ajax-success="Room.published" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+                      data-operation="published">
                     <div class="mb-3">
                         <label for="hName" class="riq-label">Hostel name</label>
                         <input id="hName" name="Name" maxlength="150" class="riq-input" required />

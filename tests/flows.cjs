@@ -129,7 +129,7 @@ async function main() {
     const ajax = o.waitForResponse((r) => r.url().includes("AddHostelAjax"));
     await o.click("#addHostelForm button");
     const add = await ajax;
-    check(add.ok() && add.request().resourceType() === "xhr", "listing via Microsoft AJAX");
+    check(add.ok() && add.request().resourceType() === "fetch", "listing via native fetch AJAX");
     const id = (await add.json()).id;
     await o.locator("#feedback").filter({ hasText: "Hostel listed successfully" }).waitFor();
     await o.locator("#notificationCount").filter({ hasText: "2" }).waitFor();
@@ -144,7 +144,13 @@ async function main() {
     await Promise.all([layout(o), layout(s), layout(guest)]);
     check((await post(u, "DeleteHostel", { id })) === 404, "owner cannot delete another listing");
     check((await post(s, "DeleteHostel", { id })) === 403, "student cannot delete listing");
+    const results = s.waitForResponse(r => r.url().includes("FilterHostelsAjax") && r.url().includes(run));
+    const originalPage = await s.evaluate(() => performance.timeOrigin);
     await s.fill("#searchBox", run);
+    const response = await results;
+    check(response.ok() && response.request().resourceType() === "fetch" &&
+      !(await response.text()).includes("<html") && !await s.locator("form#filters").count() &&
+      (await s.evaluate(() => performance.timeOrigin)) === originalPage, "form-free server search returns only the results panel");
     await s.getByText("1 hostel found").waitFor();
     await s.locator("label[for=gender-Boys]").click();
     await s.getByText("0 hostels found").waitFor();
@@ -160,19 +166,19 @@ async function main() {
     await s.getByText("1 hostel found").waitFor();
     check((await s.locator(".riq-card").count()) === 1, "combined search, gender, area and price");
     await s.locator(".btn-save").click();
-    await s.getByText("Saved", { exact: true }).waitFor();
+    await s.waitForSelector('.btn-save[aria-pressed="true"] svg');
     await s.click(".reset-filters");
     await s.check("#savedOnly");
     await s.getByText("1 hostel found").waitFor();
     await s.locator(".riq-card h5").first().click();
     await s.waitForSelector(".btn-save");
     check(
-      (await s.innerText(".btn-save")).trim() === "Saved",
+      (await s.getAttribute(".btn-save", "aria-pressed")) === "true",
       "saved state persisted across navigation",
     );
     await layout(s);
     await s.click(".btn-save");
-    await s.getByText("Save", { exact: true }).waitFor();
+    await s.waitForSelector('.btn-save[aria-pressed="false"] svg');
     check(
       (await post(s, "SendInquiry", { hostelId: id, message: "  " })) === 400,
       "empty inquiry rejected",

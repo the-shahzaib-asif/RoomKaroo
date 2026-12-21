@@ -11,10 +11,8 @@
         </div>
         <span id="resultCount" class="riq-tag" role="status">@Model.Count @(Model.Count == 1 ? "hostel" : "hostels") found</span>
     </div>
-    <form id="filters" asp-action="FilterHostelsAjax" method="get" class="riq-box mb-4"
-          data-ajax="true" data-ajax-method="GET" data-ajax-update="#hostelGrid" data-ajax-mode="replace"
-          data-ajax-begin="Room.begin" data-ajax-complete="Room.done"
-          data-ajax-success="Room.filtered" data-ajax-failure="Room.failed">
+    <section id="filters" role="search" aria-label="Find hostels" class="riq-box mb-4"
+             data-url="@Url.Action("FilterHostelsAjax")">
         <div class="filter-fields">
             <div>
                 <label for="searchBox" class="riq-label">Search</label>
@@ -44,10 +42,10 @@
             {
                 <label class="small fw-semibold"><input type="checkbox" id="savedOnly" name="savedOnly" value="true" /> Saved only</label>
             }
-            <button class="reset-filters" type="reset">Clear filters</button>
+            <button class="reset-filters" type="button">Clear filters</button>
         </div>
         <span class="small text-danger" role="alert" id="filterAlert"></span>
-    </form>
+    </section>
     <div id="hostelGrid" class="row g-4" data-refresh="ListingsChanged">
         <partial name="_HostelGrid" model="Model" />
     </div>

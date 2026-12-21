@@ -18,8 +18,7 @@
             </div>
             <span class="fw-semibold small">Rs. @h.Price.ToString("N0")/mo</span>
             <form method="post" asp-action="DeleteHostelAjax"
-                  data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
-                  data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
+                  data-operation="removed"
                   data-confirm="Remove @h.Name?" data-accept="Remove listing"
                   data-description="The hostel will disappear from search and saved lists. Existing conversations will stay available as read-only.">
                 <input type="hidden" name="id" value="@h.Id" />

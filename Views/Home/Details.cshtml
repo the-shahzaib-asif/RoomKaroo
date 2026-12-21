@@ -69,8 +69,7 @@
                 @if (User.IsInRole("Finder") && Model.OwnerId != null)
                 {
                     <form id="inquiryForm" class="pt-3 border-top" asp-action="SendInquiryAjax" method="post"
-                          data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
-                          data-ajax-success="Room.inquired" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+                          data-operation="inquired">
                         <input type="hidden" name="hostelId" value="@Model.Id" />
                         <label for="inqMsg" class="fw-bold mb-2">Ask the owner</label>
                         <textarea id="inqMsg" name="message" maxlength="500" rows="3" required class="riq-input mb-2" placeholder="Ask about meals, visits or availability…"></textarea>

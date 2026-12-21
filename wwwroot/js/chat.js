@@ -51,7 +51,7 @@
     Room.history = () => {
         const header = document.querySelector(".chat-header");
         if (!header) return;
-        panel.elements.namedItem("id").value = selected();
+        panel.dataset.thread = selected();
         composer.hidden = header.dataset.closed === "yes";
         const log = document.getElementById("history");
         if (saved) document.querySelector(".inbox-side").scrollTop = saved.side;
@@ -62,8 +62,8 @@
         const more = document.getElementById("older");
         if (more) more.onclick = () => {
             older = true;
-            panel.elements.take.value = Number(panel.elements.take.value) + 50;
-            panel.requestSubmit();
+            panel.dataset.take = Number(panel.dataset.take) + 50;
+            Room.loadPanel();
         };
         markRead();
     };

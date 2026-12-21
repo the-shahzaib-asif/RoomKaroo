@@ -23,8 +23,7 @@
             <div class="riq-box">
                 <h5 class="fw-bold mb-3">Post a roommate ad</h5>
                 <form id="roommateForm" method="post" asp-action="AddRoommateAjax"
-                      data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
-                      data-ajax-success="Room.published" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+                      data-operation="published">
                     <div class="mb-2">
                         <label for="University" class="riq-label">University</label>
                         <input id="University" name="University" maxlength="120" class="riq-input" placeholder="PUCIT" required />
