@@ -18,6 +18,7 @@ try {
 
     $env:ConnectionStrings__DefaultConnection = "Server=$instance;Database=$dbName;Trusted_Connection=True;TrustServerCertificate=True;"
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $env:Admin__Password = "Qa!$([guid]::NewGuid())"
     $env:ASPNETCORE_URLS = 'http://127.0.0.1:0'
     $testApp = Start-Process -FilePath dotnet -ArgumentList '.\bin\Release\net9.0\RoomIQ.dll' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
     $address = $null
