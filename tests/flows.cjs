@@ -44,7 +44,8 @@ async function main() {
         p.url().endsWith(role === "Finder" ? "FinderHome" : "ListerDashboard"),
         role + " " + n + " registration and landing",
       );
-      await p.waitForSelector("#notificationCount:visible");
+      await p.locator("#feedback").filter({ hasText: "Account created successfully" }).waitFor();
+      check(await p.isHidden("#notificationCount"), role + " signup success is a receipt, not unread");
       p.login = { email: role + n + run + "@example.test", pw };
       check((await p.innerText("#feedback")).includes("Account created successfully"), role + " signup notification");
       return p;
@@ -118,22 +119,62 @@ async function main() {
       })) === 400,
       "invalid rent rejected",
     );
+    await open(s, "/Home/ListHostel");
+    check(s.url().includes("/Identity/Account/AccessDenied"), "students cannot open listing form");
+    await open(s, "/Home/FinderHome");
+    check(!(await o.locator("#addHostelForm").count()), "My listings is separate from publishing");
+    await o.locator(".main-links a[href$=ListHostel]").click();
+    await o.waitForFunction(() => window.Room?.online);
+    await open(u, "/Home/ListHostel");
+    await layout(o);
+    const validListing = { Name: tag, Area: "Wapda Town", Gender: "Girls", Facilities: "Wi-Fi", Price: 18765, AvailableBeds: 1 };
+    check(await post(o, "AddHostel", { ...validListing, AvailableBeds: 0 }) === 400, "server rejects zero beds");
+    const token = await o.locator("#addHostelForm [name=__RequestVerificationToken]").inputValue();
+    const invalid = await o.request.post("/Home/AddHostelAjax", {
+      multipart: { ...validListing, __RequestVerificationToken: token, Photos: {
+        name: "invalid.jpg", mimeType: "image/jpeg", buffer: Buffer.from("invalid image")
+      }}
+    });
+    check(invalid.status() === 400, "invalid photo rejected before publication");
     await o.fill("#hName", tag);
     await o.fill("#hFacilities", "WiFi, Study area");
     await o.fill("#hPrice", "18765");
-    await o.selectOption("#hArea", "Gulberg");
+    await o.fill("#hArea", "Wapda Town");
+    await o.check('[name=Amenities][value="Laundry"]');
+    await o.fill("#hDescription", "Quiet rooms near the university.");
     await o.selectOption("#hGender", "Girls");
     await o.fill("#hBeds", "1");
     await o.fill("#hAddress", "Green street");
+    await o.fill("#hBeds", "0");
+    check(!(await o.locator("#hBeds").evaluate(el => el.checkValidity())), "zero beds blocked in the editor");
+    await o.fill("#hBeds", "1");
+    const first = { name: "first.png", mimeType: "image/png", buffer: await o.locator(".riq-logo").screenshot() };
+    const second = { name: "second.jpg", mimeType: "image/jpeg", buffer: await o.locator(".listing-page .page-heading").screenshot({type:"jpeg"}) };
+    await o.setInputFiles("#hPhotos", [first, second]);
+    await o.click('#photoPreview [aria-label="Remove photo 2"]');
+    await o.setInputFiles("#hPhotos", second);
+    check((await o.locator("#photoPreview img").count()) === 2, "photo previews, removal and re-selection");
     await u.fill("#hName", "Untouched draft");
     const ajax = o.waitForResponse((r) => r.url().includes("AddHostelAjax"));
-    await o.click("#addHostelForm button");
+    await o.click('#addHostelForm button[type="submit"]');
     const add = await ajax;
+    if (!add.ok()) throw Error("Listing failed " + add.status() + " " + (await add.text()).slice(0,450));
     check(add.ok() && add.request().resourceType() === "fetch", "listing via native fetch AJAX");
     const id = (await add.json()).id;
     await o.locator("#feedback").filter({ hasText: "Hostel listed successfully" }).waitFor();
-    await o.locator("#notificationCount").filter({ hasText: "2" }).waitFor();
-    check(true, "listing notification and account-scoped count");
+    await o.waitForSelector("#publishedListing");
+    check(await o.isHidden("#notificationCount"), "listing success without sender badge");
+    await o.click("#viewPublished");
+    await o.waitForSelector(".gallery-thumbs");
+    check((await o.locator(".gallery-thumbs button").count()) === 2 &&
+        !(await o.getByText("View on Google Maps").count()), "multiple uploaded photos and no inferred map link");
+    const cover = o.locator(".detail-photo .listing-media img");
+    const before = await cover.getAttribute("src");
+    await o.locator(".gallery-thumbs button").last().click();
+    await o.waitForFunction(() => document.querySelector(".detail-photo img")?.naturalWidth > 0);
+    check(before !== await cover.getAttribute("src") && (await o.innerText("main")).includes("Laundry") &&
+        (await o.innerText("main")).includes("Quiet rooms"), "photo switch, descriptions and amenities");
+    await open(o, "/Home/ListerDashboard");
     await Promise.all(
       [guest, s, o].map((p) => p.getByText(tag, { exact: true }).first().waitFor()),
     );
@@ -162,7 +203,7 @@ async function main() {
     await s.getByText("1 hostel found").waitFor();
     await s.selectOption("#filterArea", "Anarkali");
     await s.getByText("0 hostels found").waitFor();
-    await s.selectOption("#filterArea", "Gulberg");
+    await s.selectOption("#filterArea", "Wapda Town");
     await s.getByText("1 hostel found").waitFor();
     check((await s.locator(".riq-card").count()) === 1, "combined search, gender, area and price");
     await s.locator(".btn-save").click();
@@ -194,13 +235,16 @@ async function main() {
         return target === 0 ? el.hidden : !el.hidden && Number(el.textContent) === target;
       }, [name + "Count", n]);
     }
-    await Promise.all([badge(o, "message", 1), badge(o, "notification", 3), badge(s, "notification", 2)]);
+    await Promise.all([badge(o, "message", 1), badge(o, "notification", 1), badge(s, "notification", 0)]);
     await s.click("#bell");
     await s.locator("#noticeList").getByText("Inquiry sent successfully").waitFor();
-    await s.click("#markAll");
-    await badge(s, "notification", 0);
+    check(await s.isHidden("#markAll") && await s.isHidden("#notificationCount"), "inquiry sender sees a receipt without an unread alert");
     await s.keyboard.press("Escape");
-    check(await s.isHidden("#notifications"), "notification feed and mark all read");
+    await o.click("#bell");
+    await o.click("#markAll");
+    await badge(o, "notification", 0);
+    await o.keyboard.press("Escape");
+    check(await o.isHidden("#notifications") && await o.isVisible("#messageCount"), "owner clears bell separately from unread messages");
     const threadPath = await s.getAttribute("#openChat", "href");
     const thread = Number(threadPath.split("/").at(-1));
     check(thread > 0, "inquiry links to its own conversation");
@@ -292,11 +336,14 @@ async function main() {
     check(new Set(bodies).size === 56 && bodies[0] === question, "25 simultaneous send pairs and earlier history with zero lost or duplicate messages");
     await post(s, "SendInquiry", { hostelId: id, message: "Another inquiry" });
     await o.locator("#history").getByText("Another inquiry").waitFor();
+    await badge(o, "notification", 1);
     check((await o.locator(".inbox-link").count()) === 1, "repeat inquiry reuses thread");
     const secondQuestion = "Can I visit too? " + run;
     await o.fill("#chatInput", "Draft for the first student");
     check(await post(t, "SendInquiry", { hostelId: id, message: secondQuestion }) === 200, "second student can start a separate chat");
     await o.locator(".inbox-link").filter({ hasText: secondQuestion }).waitFor();
+    await badge(o, "notification", 2);
+    check(await t.isHidden("#notificationCount"), "two incoming inquiries raise the owner bell to 2 with no sender count");
     await badge(o, "message", 1);
     check((await o.inputValue("#chatInput")) === "Draft for the first student" &&
       !(await o.innerText("#history")).includes(secondQuestion) && !(await s.innerText("main")).includes(secondQuestion),
@@ -341,6 +388,7 @@ async function main() {
       (await post(s, "ToggleSave", { hostelId: id })) === 404,
       "listing removal and stale saves",
     );
+    check((await s.request.get("/Home/Photo/" + id + "?position=1")).status() === 404, "removed listing photo unavailable");
     await open(s, "/Home/Messages");
     await s.locator(".chat-closed").waitFor();
     await s.click("#older");
@@ -361,6 +409,17 @@ async function main() {
     await s.locator("#history").getByText(ownerReply).waitFor();
     check(await s.isHidden("#composer"),
       "read-only history survives sign out and login");
+    await open(o, "/Home/ListHostel");
+    await o.fill("#hName", "Campus Lodge");
+    await o.fill("#hArea", "Faisal Town");
+    await o.fill("#hPrice", "12000");
+    await o.check("input[name=Amenities][value=Parking]");
+    await o.click('#addHostelForm button[type="submit"]');
+    await o.waitForSelector("#publishedListing");
+    await o.locator("#feedback").filter({ hasText: "Hostel listed successfully" }).waitFor();
+    await badge(o, "notification", 2);
+    check(await o.evaluate(() => window.jQuery === undefined),
+      "publishing without photos or jQuery keeps both incoming alerts and adds no new unread badge");
     check(!errors.length, "no page or server errors");
     console.log(count + " passed");
   } finally {

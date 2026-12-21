@@ -9,4 +9,4 @@ npm test --prefix tests
 
 Each run builds Release, starts a loopback-only server on a free port and creates a unique LocalDB database. The runner stops its own server and removes only that database on exit. No existing credentials or sample listings are needed.
 
-The suite exercises a guest, two students and two owners. It checks role restrictions, listing ownership, filters, saves, live two-way SignalR delivery, private threads, read counts, notification history, confirmation dialogs, archived conversations, the neutral palette and footer placement at four widths. External images are disabled during the run.
+The suite exercises a guest, two students and two owners. It checks role restrictions, listing ownership, optional photo uploads, gallery previews, custom areas, live fetch filters, heart toggles, live two-way SignalR delivery, private threads, recipient-only unread badges, notification history, confirmation dialogs, archived conversations, the neutral palette and footer placement at four widths. External images are disabled during the run.
