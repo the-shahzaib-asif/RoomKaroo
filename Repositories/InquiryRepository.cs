@@ -1,4 +1,5 @@
 using Dapper;
+using Microsoft.Data.SqlClient;
 using RoomIQ.Data;
 using RoomIQ.Models;
 using RoomIQ.Repositories.Interfaces;
@@ -73,27 +74,38 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
     public async Task<string?> ReplyAsync(int id, string senderId, bool owner, string body, Guid clientId)
     {
         using var conn = connections.Create();
-        await conn.OpenAsync();
-        await using var tx = await conn.BeginTransactionAsync();
-        var recipient = await conn.QuerySingleOrDefaultAsync<string>("""
-            SELECT CASE WHEN @owner=1 THEN i.StudentId ELSE h.OwnerId END
-            FROM Inquiries i JOIN Hostels h WITH (HOLDLOCK) ON h.Id=i.HostelId
-            WHERE i.Id=@id AND h.IsArchived=0 AND
-                ((@owner=1 AND h.OwnerId=@senderId) OR (@owner=0 AND i.StudentId=@senderId))
-            """, new { id, senderId, owner }, tx);
-        if (recipient == null || recipient == senderId) return null;
-
-        // A retry after a lost acknowledgement must not post the same message twice.
-        var saved = await conn.ExecuteScalarAsync<bool>("""
-            IF NOT EXISTS (SELECT 1 FROM ChatMessages WITH (UPDLOCK,HOLDLOCK)
-                           WHERE SenderId=@senderId AND ClientId=@clientId)
-                INSERT INTO ChatMessages (InquiryId,SenderId,RecipientId,Body,ClientId)
-                VALUES (@id,@senderId,@recipient,@body,@clientId);
-            SELECT COUNT(*) FROM ChatMessages
-            WHERE SenderId=@senderId AND ClientId=@clientId AND InquiryId=@id AND Body=@body;
-            """, new { id, senderId, recipient, body, clientId }, tx);
-        await tx.CommitAsync();
-        return saved ? recipient : null;
+        var args = new { id, senderId, owner, body, clientId };
+        // Authorize and insert in one statement. The unique index arbitrates retries without
+        // taking serializable range locks on other senders' client IDs.
+        const string insert = """
+            INSERT INTO ChatMessages (InquiryId,SenderId,RecipientId,Body,ClientId)
+            OUTPUT INSERTED.RecipientId
+            SELECT i.Id,@senderId,CASE WHEN @owner=1 THEN i.StudentId ELSE h.OwnerId END,@body,@clientId
+            FROM Inquiries i WITH (UPDLOCK) JOIN Hostels h WITH (HOLDLOCK) ON h.Id=i.HostelId
+            WHERE i.Id=@id AND h.IsArchived=0 AND i.StudentId<>h.OwnerId
+              AND ((@owner=1 AND h.OwnerId=@senderId) OR (@owner=0 AND i.StudentId=@senderId));
+            """;
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await conn.QuerySingleOrDefaultAsync<string>(insert, args);
+            }
+            catch (SqlException ex) when (ex.Number == 1205 && attempt < 2)
+            {
+                // SQL Server rolled back the statement. Retry with the same client ID.
+                await Task.Delay(Random.Shared.Next(30, 120) * (attempt + 1));
+            }
+            catch (SqlException ex) when (ex.Number is 2601 or 2627)
+            {
+                // A lost acknowledgement may have caused a second send of this exact message.
+                return await conn.QuerySingleOrDefaultAsync<string>("""
+                    SELECT RecipientId FROM ChatMessages
+                    WHERE SenderId=@senderId AND ClientId=@clientId AND InquiryId=@id
+                      AND Body COLLATE Latin1_General_100_BIN2 = @body
+                    """, args);
+            }
+        }
     }
 
     public async Task<bool> ReadAsync(int id, string userId, int through)
