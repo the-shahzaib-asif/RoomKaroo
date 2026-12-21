@@ -7,7 +7,7 @@
             <path d="M3 21h18M5 21V5l10-2v18m0-13 4 1v12M9 8h2m-2 4h2m-2 9v-5h2v5" />
         </svg>
         <h2>No listings yet</h2>
-        <p>Publish your first hostel so students can find it.</p>
+        <p>Submit your first hostel for review.</p>
         <a asp-action="ListHostel" class="btn-dark-riq">List a hostel</a>
     </div>
 }
@@ -17,6 +17,7 @@
         <a asp-action="Details" asp-route-id="@h.Id" class="owner-cover" aria-label="View @h.Name" tabindex="-1">
             <partial name="_ListingMedia" model="h" />
         </a>
+        <span class="post-state" data-state="@h.ReviewStatus">@(h.ReviewStatus == "Approved" ? "Live" : h.ReviewStatus)</span>
         <div class="listing-info">
             <h2 id="listing-@h.Id"><a asp-action="Details" asp-route-id="@h.Id">@h.Name</a></h2>
             <div class="listing-location">
@@ -25,6 +26,7 @@
                 </svg>
                 <span>@h.Area, Lahore</span>
             </div>
+            @if (!string.IsNullOrEmpty(h.ReviewNote)) { <p class="review-note">Reason for denial — @h.ReviewNote</p> }
         </div>
         <div class="owner-rent"><strong>Rs. @h.Price.ToString("N0")</strong> <span>/ month</span></div>
         <a class="edit-listing btn-outline-riq" asp-action="EditHostel" asp-route-id="@h.Id" aria-label="Edit @h.Name">

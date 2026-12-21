@@ -19,6 +19,6 @@
             <h2>Notifications</h2>
             <button type="button" id="markAll" class="link-button" hidden>Mark all read</button>
         </div>
-        <div id="noticeList" aria-live="polite">Loading notifications…</div>
+        <div id="noticeList" data-hostel="@Url.Action("ListerDashboard","Home",new { id = "" })" data-roommate="@Url.Action("Roommates","Home",new { id = "" })" aria-live="polite">Loading notifications…</div>
     </section>
 </div>

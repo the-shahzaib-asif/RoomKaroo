@@ -59,7 +59,7 @@
     });
     form.addEventListener("listing:published", event => {
         document.getElementById("viewPublished").href = event.detail.url;
-        document.getElementById("publishedName").textContent = form.elements.Name.value.trim() + " is now visible to students.";
+        document.getElementById("publishedName").textContent = form.elements.Name.value.trim() + " is awaiting admin approval.";
         form.reset();
         selected.length = 0;
         renderPhotos();

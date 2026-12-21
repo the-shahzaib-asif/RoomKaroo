@@ -15,7 +15,7 @@
 <body data-signed-out="@(TempData["SignedOut"] is true ? "yes" : null)">
     <header class="riq-nav sticky-top">
         <div class="container nav-frame">
-            <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">
+            <a class="riq-logo" asp-area="" asp-controller="@(User.IsInRole("Admin") ? "Admin" : "Home")" asp-action="@(owner ? "ListerDashboard" : "Index")">
                 <svg viewBox="0 0 28 28" aria-hidden="true" fill="none">
                     <path d="M3 12 14 3l11 9v12H3Z" fill="currentColor" stroke="currentColor" stroke-linejoin="round" stroke-width="2" />
                     <path d="M11 25V14h6v11" stroke="white" stroke-width="2.5" stroke-linejoin="round" />

@@ -25,8 +25,11 @@
         list.replaceChildren();
         if (!notices.length) list.textContent = "No notifications yet.";
         for (const item of notices) {
-            const row = document.createElement(item.inquiryId ? "a" : "div");
-            if (item.inquiryId) row.href = messages.href + "/" + item.inquiryId;
+            const href = item.inquiryId ? messages.href + "/" + item.inquiryId :
+                item.reviewKind === "Hostel" ? list.dataset.hostel :
+                item.reviewKind === "Roommate" ? list.dataset.roommate : null;
+            const row = document.createElement(href ? "a" : "div");
+            if (href) row.href = href;
             row.className = item.isRead ? "notice-row" : "notice-row unread";
             const title = document.createElement("strong");
             title.textContent = item.title;
@@ -86,7 +89,7 @@
         };
     }
 
-    for (const event of ["ListingsChanged", "RoommatesChanged", "InquiriesChanged"]) {
+    for (const event of ["ListingsChanged", "RoommatesChanged", "InquiriesChanged", "ReviewChanged"]) {
         connection.on(event, () => {
             refresh(event);
             if (event === "InquiriesChanged") sync();
@@ -105,6 +108,7 @@
             sync();
             // Close the gap between rendering an inbox and establishing the connection.
             if (document.getElementById("inbox")) refresh("InquiriesChanged");
+            if (document.getElementById("reviewList")) refresh("ReviewChanged");
         }
     }
     connection.onreconnecting(() => state(false));

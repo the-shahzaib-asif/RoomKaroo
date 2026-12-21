@@ -1,13 +1,21 @@
 @model RoomIQ.Models.Hostel
 @{
     ViewData["Title"] = Model.Name;
+    var admin = User.IsInRole("Admin");
     var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
     var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
 }
 
 <div class="container mt-4">
     <div class="mb-3">
-        <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "My listings" : "All hostels")</a>
+        @if (admin)
+        {
+            <a asp-action="Index" asp-controller="Admin" class="text-secondary text-decoration-none small">← Review dashboard</a>
+        }
+        else
+        {
+            <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "My listings" : "All hostels")</a>
+        }
     </div>
 
     <div class="row g-4">
@@ -63,6 +71,10 @@
         <!-- Right Sticky Contact & Quick Inquiry Card -->
         <div class="col-lg-4">
             <div class="riq-box rent-panel">
+                @if (admin || User.IsInRole("Lister"))
+                {
+                    <p class="riq-tag">@(Model.ReviewStatus == "Approved" ? "Live" : Model.ReviewStatus)</p>
+                }
                 <div class="pb-3 mb-3 border-bottom">
                     <span class="text-secondary small d-block">Monthly rent</span>
                     <span class="fw-bold" style="font-size: 1.7rem;">Rs. @Model.Price.ToString("N0")</span>
@@ -91,6 +103,13 @@
                 {
                     <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Context.Request.Path" class="btn-dark-riq w-100">Sign in to inquire</a>
                 }
+                else if (admin)
+                {
+                    <div id="reviewListing" data-return="@Url.Action("Index", "Admin", new { id = "" })">
+                        @if (!string.IsNullOrEmpty(Model.ReviewNote)) { <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p> }
+                        <partial name="_ReviewActions" model="ReviewItem.From(Model)" />
+                    </div>
+                }
                 else if (User.IsInRole("Lister"))
                 {
                     <a asp-action="ListerDashboard" class="btn-outline-riq w-100 text-center">My listings</a>
@@ -117,3 +136,13 @@
         </div>
     }
 </div>
+@if (admin)
+{
+    <partial name="_ReviewDialog" />
+}
+@section Scripts {
+    @if (admin)
+    {
+        <script src="~/js/review.js" asp-append-version="true"></script>
+    }
+}

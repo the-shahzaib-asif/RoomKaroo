@@ -5,22 +5,21 @@
     var amenities = new[] { "Wi-Fi", "Meals", "AC", "Laundry", "Attached bath", "Study room", "Security", "Parking" };
     var selected = (Model?.Facilities ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     var other = string.Join(", ", selected.Except(amenities, StringComparer.OrdinalIgnoreCase));
-    var hasPhotos = Model != null && (Model.PhotoCount > 0 || !string.IsNullOrWhiteSpace(Model.ImageUrl)
-        && !Model.ImageUrl.StartsWith("https://images.unsplash.com/photo-1555854877-bab0e564b8d5", StringComparison.OrdinalIgnoreCase));
+    var hasPhotos = Model?.HasPhotos == true;
 }
 <div class="container listing-page">
     <a class="small text-secondary text-decoration-none" asp-action="ListerDashboard">← My listings</a>
     <div class="page-heading mt-3">
         <div>
             <h1>@ViewData["Title"]</h1>
-            <p>@(editing ? "Changes will appear on the published listing." : "Give students the details they need to plan a visit.")</p>
+            <p>@(editing ? "Saving hides the listing from search until an admin approves the changes." : "Your hostel will appear in search once an admin approves it.")</p>
         </div>
     </div>
     <section class="riq-box published-result" id="publishedListing" tabindex="-1" hidden>
-        <h2 class="h4 fw-bold">@(editing ? "Changes saved" : "Hostel listed successfully")</h2>
+        <h2 class="h4 fw-bold">Submitted for review</h2>
         <p class="text-secondary" id="publishedName"></p>
         <div class="d-flex flex-wrap gap-2">
-            <a class="btn-dark-riq" id="viewPublished">View listing</a>
+            <a class="btn-dark-riq" id="viewPublished">Preview listing</a>
             <a class="btn-outline-riq" asp-action="ListerDashboard">My listings</a>
             @if (!editing)
             {
@@ -113,7 +112,7 @@
         </div>
         <div class="editor-actions">
             <a asp-action="ListerDashboard" class="btn-outline-riq">Cancel</a>
-            <button type="submit" class="btn-dark-riq">@(editing ? "Save changes" : "Publish listing")</button>
+            <button type="submit" class="btn-dark-riq">@(editing ? "Save and resubmit" : "Submit for review")</button>
         </div>
     </form>
 </div>

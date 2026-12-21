@@ -1,0 +1,29 @@
+@model List<ReviewItem>
+@{
+    ViewData["Title"] = "Review dashboard";
+}
+<div class="container review-page">
+    <div class="page-heading">
+        <h1>Review dashboard</h1>
+        <select id="reviewFilter" class="riq-input" aria-label="Filter by post type">
+            <option value="">All submissions</option>
+            <option value="Hostel">Hostel listings</option>
+            <option value="Roommate">Roommate ads</option>
+        </select>
+    </div>
+    <div class="review-tabs" role="group" aria-label="Review status">
+        <button type="button" data-status="Pending" aria-pressed="true">Pending <span></span></button>
+        <button type="button" data-status="Approved" aria-pressed="false">Live <span></span></button>
+        <button type="button" data-status="Denied" aria-pressed="false">Denied <span></span></button>
+    </div>
+    <div id="reviewList" data-refresh="ReviewChanged"><partial name="_ReviewList" model="Model" /></div>
+    <section id="reviewEmpty" class="owner-empty" role="status" hidden>
+        <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6"/></svg>
+        <h2></h2>
+    </section>
+    <partial name="_LivePanel" model="@("reviewList")" />
+</div>
+<partial name="_ReviewDialog" />
+@section Scripts {
+    <script src="~/js/review.js" asp-append-version="true"></script>
+}

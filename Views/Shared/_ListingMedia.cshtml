@@ -4,11 +4,9 @@
     var src = Model.PhotoCount > 0
         ? Url.Action("Photo", "Home", new { id = Model.Id, position = 0 })
         : Model.ImageUrl;
-    var hasPhoto = !string.IsNullOrWhiteSpace(src)
-        && !src.StartsWith("https://images.unsplash.com/photo-1555854877-bab0e564b8d5", StringComparison.OrdinalIgnoreCase);
 }
 <div class="listing-media">
-    @if (hasPhoto)
+    @if (Model.HasPhotos)
     {
         <img src="@src" alt="@Model.Name" loading="lazy" />
     }

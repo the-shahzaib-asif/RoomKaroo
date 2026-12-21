@@ -1,0 +1,11 @@
+@model ReviewItem
+<div class="review-actions" data-id="@Model.Id" data-kind="@Model.Kind" data-version="@Model.Version" data-title="@Model.Title">
+    @if (Model.Status != "Denied")
+    {
+        <button type="button" class="btn-outline-riq" data-decision="Denied">@(Model.Status == "Approved" ? "Unpublish" : "Deny")</button>
+    }
+    @if (Model.Status != "Approved")
+    {
+        <button type="button" class="btn-dark-riq" data-decision="Approved">Approve</button>
+    }
+</div>

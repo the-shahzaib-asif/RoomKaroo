@@ -1,0 +1,19 @@
+<dialog id="reviewDialog" aria-labelledby="reviewTitle">
+    <form asp-controller="Admin" asp-action="DecideAjax" asp-route-id="" method="post" id="decisionForm" data-operation="review">
+        <h2 id="reviewTitle"></h2>
+        <p id="reviewSubject"></p>
+        <input type="hidden" name="Kind" />
+        <input type="hidden" name="Id" />
+        <input type="hidden" name="Version" />
+        <input type="hidden" name="Status" />
+        <div id="denialReason">
+            <label for="reviewNote" class="riq-label">Reason for the author (optional)</label>
+            <textarea id="reviewNote" name="Note" rows="3" maxlength="160" class="riq-input"></textarea>
+        </div>
+        <p id="reviewError" class="small text-danger mt-2" role="alert"></p>
+        <div class="dialog-buttons">
+            <button type="button" class="btn-outline-riq" id="cancelReview" autofocus>Cancel</button>
+            <button type="submit" class="btn-dark-riq" id="confirmReview"></button>
+        </div>
+    </form>
+</dialog>

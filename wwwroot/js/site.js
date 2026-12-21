@@ -112,10 +112,30 @@
             const response = await fetch(form.action, { method: "POST", headers, body: new FormData(form) });
             const result = await response.json().catch(() => null);
             if (!response.ok || !result) {
-                notify(result?.message || "Could not complete the request. Please try again.", true);
+                const message = result?.message || "Could not complete the request. Please try again.";
+                if (form.closest("dialog") && response.status !== 409) {
+                    form.querySelector('[role="alert"]').textContent = message;
+                } else {
+                    form.closest("dialog")?.close();
+                    notify(message, true);
+                    if (response.status === 409) refresh();
+                }
                 return;
             }
             switch (form.dataset.operation) {
+                case "review":
+                    form.closest("dialog").close();
+                    const detail = document.getElementById("reviewListing");
+                    if (detail) {
+                        window.location.assign(detail.dataset.return);
+                        return;
+                    }
+                    notify(result.message);
+                    refresh();
+                    break;
+                case "contact":
+                    window.location.assign(result.url);
+                    break;
                 case "saved":
                     button.setAttribute("aria-pressed", String(result.saved));
                     button.title = result.saved ? "Remove from saved" : "Save hostel";
@@ -132,7 +152,7 @@
                         form.dispatchEvent(new CustomEvent("listing:published", { detail: result }));
                     } else {
                         form.reset();
-                        notify("Roommate ad published.");
+                        notify("Roommate ad submitted for review.");
                         refresh();
                     }
                     break;
@@ -142,7 +162,9 @@
                     break;
             }
         } catch {
-            notify("Could not confirm the change. Please check your connection.", true);
+            const error = "Could not confirm the change. Please check your connection.";
+            if (form.closest("dialog")) form.querySelector('[role="alert"]').textContent = error;
+            else notify(error, true);
         } finally {
             button.disabled = false;
             form.removeAttribute("aria-busy");
