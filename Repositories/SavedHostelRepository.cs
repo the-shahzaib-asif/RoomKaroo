@@ -12,7 +12,7 @@ public class SavedHostelRepository(SqlConnectionFactory connections) : ISavedHos
         using var conn = connections.Create();
         return await conn.QueryAsync<int>("""
             SELECT DISTINCT s.HostelId FROM SavedHostels s JOIN Hostels h ON h.Id=s.HostelId
-            WHERE s.UserId=@userId
+            WHERE h.IsArchived=0 AND s.UserId=@userId
             """, new { userId });
     }
 
@@ -22,7 +22,7 @@ public class SavedHostelRepository(SqlConnectionFactory connections) : ISavedHos
         await conn.OpenAsync();
         await using var tx = await conn.BeginTransactionAsync();
         var saved = await conn.ExecuteScalarAsync<bool?>("""
-            IF NOT EXISTS (SELECT 1 FROM Hostels WITH (HOLDLOCK) WHERE Id=@hostelId)
+            IF NOT EXISTS (SELECT 1 FROM Hostels WITH (HOLDLOCK) WHERE Id=@hostelId AND IsArchived=0)
                 SELECT CAST(NULL AS bit);
             ELSE IF EXISTS (SELECT 1 FROM SavedHostels WITH (UPDLOCK,HOLDLOCK)
                             WHERE UserId=@userId AND HostelId=@hostelId)

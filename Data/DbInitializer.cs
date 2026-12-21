@@ -138,6 +138,47 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.Hostels') AND name='IX_Hostels_Owner')
                     CREATE INDEX IX_Hostels_Owner ON dbo.Hostels(OwnerId);
                 """, transaction: tx);
+            await conn.ExecuteAsync("""
+                IF COL_LENGTH('dbo.Hostels','IsArchived') IS NULL
+                    ALTER TABLE dbo.Hostels ADD IsArchived bit NOT NULL CONSTRAINT DF_Hostels_Archived DEFAULT 0;
+
+                IF OBJECT_ID('dbo.ChatMessages', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.ChatMessages (
+                        Id int IDENTITY PRIMARY KEY,
+                        InquiryId int NOT NULL REFERENCES dbo.Inquiries(Id),
+                        SenderId nvarchar(450) NOT NULL REFERENCES dbo.AspNetUsers(Id),
+                        RecipientId nvarchar(450) NOT NULL REFERENCES dbo.AspNetUsers(Id),
+                        Body nvarchar(2000) NOT NULL,
+                        CreatedAt datetime2 NOT NULL DEFAULT SYSDATETIME(),
+                        IsRead bit NOT NULL DEFAULT 0,
+                        ClientId uniqueidentifier NULL,
+                        CHECK (SenderId <> RecipientId)
+                    );
+                    CREATE INDEX IX_Chat_Thread ON dbo.ChatMessages(InquiryId, Id);
+                    CREATE INDEX IX_Chat_Unread ON dbo.ChatMessages(RecipientId, InquiryId, Id) WHERE IsRead=0;
+                    CREATE UNIQUE INDEX UX_Chat_Retry ON dbo.ChatMessages(SenderId, ClientId) WHERE ClientId IS NOT NULL;
+
+                    -- The original inquiry is the first message. Never infer a missing participant.
+                    INSERT INTO dbo.ChatMessages(InquiryId, SenderId, RecipientId, Body, CreatedAt)
+                    SELECT i.Id, i.StudentId, h.OwnerId, i.Message, i.CreatedAt
+                    FROM dbo.Inquiries i JOIN dbo.Hostels h ON h.Id=i.HostelId
+                    WHERE i.StudentId IS NOT NULL AND h.OwnerId IS NOT NULL AND i.StudentId<>h.OwnerId;
+                END;
+
+                IF OBJECT_ID('dbo.Notifications', 'U') IS NULL
+                BEGIN
+                    CREATE TABLE dbo.Notifications (
+                        Id int IDENTITY PRIMARY KEY,
+                        UserId nvarchar(450) NOT NULL REFERENCES dbo.AspNetUsers(Id),
+                        Title nvarchar(240) NOT NULL,
+                        InquiryId int NULL REFERENCES dbo.Inquiries(Id),
+                        CreatedAt datetime2 NOT NULL DEFAULT SYSDATETIME(),
+                        IsRead bit NOT NULL DEFAULT 0
+                    );
+                    CREATE INDEX IX_Notifications_User ON dbo.Notifications(UserId, Id) INCLUDE (IsRead);
+                END;
+                """, transaction: tx);
             await tx.CommitAsync();
         }
 

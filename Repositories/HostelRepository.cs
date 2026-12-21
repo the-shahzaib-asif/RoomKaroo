@@ -12,20 +12,20 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
     public async Task<IEnumerable<Hostel>> GetLatestAsync()
     {
         using var conn = connections.Create();
-        return await conn.QueryAsync<Hostel>("SELECT TOP 3 " + Columns + " FROM Hostels ORDER BY Id DESC");
+        return await conn.QueryAsync<Hostel>("SELECT TOP 3 " + Columns + " FROM Hostels WHERE IsArchived=0 ORDER BY Id DESC");
     }
 
     public async Task<IEnumerable<Hostel>> GetAllAsync()
     {
         using var conn = connections.Create();
-        return await conn.QueryAsync<Hostel>("SELECT " + Columns + " FROM Hostels ORDER BY Id DESC");
+        return await conn.QueryAsync<Hostel>("SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 ORDER BY Id DESC");
     }
 
     public async Task<IEnumerable<Hostel>> GetByOwnerAsync(string ownerId)
     {
         using var conn = connections.Create();
         return await conn.QueryAsync<Hostel>(
-            "SELECT " + Columns + " FROM Hostels WHERE OwnerId = @OwnerId ORDER BY Id DESC",
+            "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND OwnerId = @OwnerId ORDER BY Id DESC",
             new { OwnerId = ownerId });
     }
 
@@ -33,7 +33,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
     {
         using var conn = connections.Create();
         return await conn.QueryFirstOrDefaultAsync<Hostel>(
-            "SELECT " + Columns + " FROM Hostels WHERE Id = @Id", new { Id = id });
+            "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND Id = @Id", new { Id = id });
     }
 
     public async Task<IEnumerable<Hostel>> GetRelatedAsync(string area, int excludeId)
@@ -48,7 +48,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
     public async Task<IEnumerable<Hostel>> FilterAsync(string? search, string? area, string? gender, int? maxPrice)
     {
         using var conn = connections.Create();
-        var sql = "SELECT " + Columns + " FROM Hostels WHERE 1=1";
+        var sql = "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0";
         var parameters = new DynamicParameters();
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -96,7 +96,14 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
                     VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @OwnerId, @ImageUrl, @Address, @Description, @AvailableBeds, @OwnerEmail);
                     SELECT CAST(SCOPE_IDENTITY() as int);";
 
-        return await conn.ExecuteScalarAsync<int>(sql, hostel);
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        var id = await conn.ExecuteScalarAsync<int>(sql, hostel, tx);
+        await conn.ExecuteAsync("""
+            INSERT INTO Notifications(UserId,Title) VALUES (@OwnerId, N'Hostel listed successfully · ' + @Name)
+            """, hostel, tx);
+        await tx.CommitAsync();
+        return id;
     }
 
     public async Task<bool> DeleteAsync(int id, string ownerId)
@@ -106,11 +113,11 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         await using var tx = await conn.BeginTransactionAsync();
         var args = new { Id = id, OwnerId = ownerId };
         var deleted = await conn.ExecuteScalarAsync<int>("""
-            IF EXISTS (SELECT 1 FROM Hostels WITH (XLOCK,HOLDLOCK) WHERE Id=@Id AND OwnerId=@OwnerId)
+            IF EXISTS (SELECT 1 FROM Hostels WITH (XLOCK,HOLDLOCK) WHERE Id=@Id AND OwnerId=@OwnerId AND IsArchived=0)
             BEGIN
                 DELETE FROM SavedHostels WHERE HostelId=@Id;
-                DELETE FROM Inquiries WHERE HostelId=@Id;
-                DELETE FROM Hostels WHERE Id=@Id AND OwnerId=@OwnerId;
+                -- Keep both participants' history and close the thread for new messages.
+                UPDATE Hostels SET IsArchived=1 WHERE Id=@Id AND OwnerId=@OwnerId;
                 SELECT 1;
             END
             ELSE SELECT 0;

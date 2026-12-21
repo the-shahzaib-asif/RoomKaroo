@@ -113,6 +113,7 @@ namespace RoomIQ.Areas.Identity.Pages.Account
             }
 
             await _signInManager.SignInAsync(user, isPersistent: false);
+            TempData["Registered"] = true;
             if (ReturnUrl != null) return LocalRedirect(ReturnUrl);
             var owner = await _userManager.IsInRoleAsync(user, "Lister");
             return RedirectToAction(owner ? "ListerDashboard" : "FinderHome", "Home", new { area = "" });
@@ -132,7 +133,11 @@ namespace RoomIQ.Areas.Identity.Pages.Account
             if (result.Succeeded)
                 result = await _userManager.AddToRoleAsync(user, Input.UserRole);
             if (result.Succeeded)
+            {
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"INSERT INTO Notifications(UserId,Title) VALUES ({user.Id}, N'Account created successfully')", cancellation);
                 await transaction.CommitAsync(cancellation);
+            }
             return (user, result);
         }
 
