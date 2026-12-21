@@ -186,37 +186,136 @@ body {
 
 /* ===== Footer ===== */
 .rq-footer {
-    background: #0F172A;
-    color: #94A3B8;
-    margin-top: 4rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    margin-top: 2.5rem;
 }
 
 .rq-footer-logo {
-    font-size: 1.4rem;
+    font-size: 1.25rem;
     font-weight: 800;
-    color: #ffffff;
+    color: var(--text-main);
 }
 
 .rq-footer-heading {
     font-weight: 700;
-    color: #ffffff;
+    color: var(--text-main);
     font-size: 0.85rem;
     text-transform: uppercase;
     letter-spacing: 0.4px;
+    margin-bottom: 0.75rem;
 }
 
 .rq-footer-link {
-    color: #94A3B8;
+    color: var(--text-muted);
     text-decoration: none;
 }
 
 .rq-footer-link:hover {
-    color: #ffffff;
+    color: var(--text-main);
     text-decoration: none;
 }
 
+.rq-footer-text {
+    color: var(--text-muted);
+}
+
 .rq-footer-bottom {
-    padding-top: 1rem;
-    padding-bottom: 1.5rem;
-    border-color: #334155 !important;
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+    padding-bottom: 1rem;
+}
+
+/* ===== Chat / Messages ===== */
+.chat-shell-body {
+    min-height: 480px;
+}
+
+.chat-contacts-col {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-contacts {
+    overflow-y: auto;
+    max-height: 280px;
+}
+
+.chat-contact {
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0.8rem 1rem;
+}
+
+.chat-contact:hover,
+.chat-contact.active {
+    background: var(--bg-subtle);
+}
+
+.chat-thread-col {
+    min-height: 380px;
+}
+
+.chat-thread {
+    flex-grow: 1;
+    overflow-y: auto;
+    max-height: 420px;
+}
+
+.chat-msg {
+    margin-bottom: 0.75rem;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-msg.me {
+    align-items: flex-end;
+}
+
+.chat-msg.them {
+    align-items: flex-start;
+}
+
+.chat-bubble {
+    max-width: 75%;
+    padding: 0.55rem 0.85rem;
+    border-radius: 14px;
+    font-size: 0.9rem;
+}
+
+.chat-msg.me .chat-bubble {
+    background: var(--text-main);
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+}
+
+.chat-msg.them .chat-bubble {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+}
+
+.chat-time {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    margin-top: 2px;
+}
+
+@media (min-width: 768px) {
+    .chat-shell-body {
+        height: 62vh;
+    }
+
+    .chat-contacts {
+        max-height: none;
+        height: 100%;
+    }
+
+    .chat-thread {
+        max-height: none;
+        height: 100%;
+    }
 }

@@ -25,6 +25,7 @@
                     @if (isLister)
                     {
                         <a class="riq-link" asp-controller="Home" asp-action="ListerDashboard">Owner Dashboard</a>
+                        <a class="riq-link" asp-controller="Home" asp-action="Messages">Messages</a>
                     }
                     else
                     {
@@ -33,6 +34,7 @@
                         @if (currentUser?.UserRole == "Finder")
                         {
                             <a class="riq-link" asp-controller="Home" asp-action="Roommates">Roommates</a>
+                            <a class="riq-link" asp-controller="Home" asp-action="Messages">Messages</a>
                         }
                     }
                 </nav>
@@ -61,10 +63,10 @@
 
     <footer class="rq-footer">
         <div class="container">
-            <div class="row g-4 py-5">
+            <div class="row g-3 py-4">
                 <div class="col-md-4">
-                    <div class="rq-footer-logo mb-2">RoomKaroo</div>
-                    <p class="small mb-0" style="max-width: 280px;">
+                    <div class="rq-footer-logo mb-1">RoomKaroo</div>
+                    <p class="small rq-footer-text mb-0" style="max-width: 280px;">
                         Find student hostels near PUCIT and other Lahore universities.
                         Direct owner contact — no middlemen, no commission.
                     </p>
@@ -77,6 +79,7 @@
                         <li><a asp-controller="Home" asp-action="Roommates" class="rq-footer-link">Roommates</a></li>
                         @if (currentUser != null)
                         {
+                            <li><a asp-controller="Home" asp-action="Messages" class="rq-footer-link">Messages</a></li>
                             <li><a asp-controller="Account" asp-action="Logout" class="rq-footer-link">Logout</a></li>
                         }
                         else
@@ -88,7 +91,7 @@
                 </div>
                 <div class="col-6 col-md-4">
                     <h6 class="rq-footer-heading">Areas Covered</h6>
-                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                    <ul class="list-unstyled small rq-footer-text d-flex flex-column gap-2 mb-0">
                         <li>Johar Town</li>
                         <li>Model Town</li>
                         <li>Gulberg</li>
@@ -96,7 +99,7 @@
                     </ul>
                 </div>
             </div>
-            <div class="border-top rq-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-1 small">
+            <div class="rq-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-1 small">
                 <span>© @DateTime.Now.Year RoomKaroo. All rights reserved.</span>
                 <span>Made with ❤️ for Pakistani students</span>
             </div>
