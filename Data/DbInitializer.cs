@@ -1,6 +1,8 @@
 using Dapper;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 namespace RoomIQ.Data
 {
@@ -66,8 +68,37 @@ CREATE TABLE dbo.SavedHostels (
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             await db.Database.MigrateAsync();
 
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+            foreach (var name in new[] { "Finder", "Lister" })
+            {
+                var role = await roles.FindByNameAsync(name);
+                if (role == null)
+                {
+                    role = new IdentityRole(name);
+                    EnsureSuccess(await roles.CreateAsync(role));
+                }
+                if (name == "Lister" && !(await roles.GetClaimsAsync(role))
+                    .Any(c => c.Type == "permission" && c.Value == "hostel.publish"))
+                {
+                    EnsureSuccess(await roles.AddClaimAsync(role, new Claim("permission", "hostel.publish")));
+                }
+            }
+
             using var conn = new SqlConnection(db.Database.GetConnectionString());
             await conn.ExecuteAsync(Schema);
+            // Only migrate users who have no role assignment. Identity is authoritative afterwards.
+            await conn.ExecuteAsync("""
+                INSERT INTO AspNetUserRoles (UserId, RoleId)
+                SELECT u.Id, r.Id FROM AspNetUsers u
+                JOIN AspNetRoles r ON r.Name = u.UserRole AND r.Name IN ('Finder','Lister')
+                WHERE NOT EXISTS (SELECT 1 FROM AspNetUserRoles ur WHERE ur.UserId = u.Id)
+                """);
+        }
+
+        private static void EnsureSuccess(IdentityResult result)
+        {
+            if (!result.Succeeded)
+                throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
         }
     }
 }

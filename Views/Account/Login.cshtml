@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Login";
 }
 
@@ -13,17 +13,18 @@
         }
 
         <form method="post" asp-controller="Account" asp-action="Login">
+            <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
             <div class="mb-3">
                 <label class="riq-label">Email Address</label>
-                <input type="email" name="email" class="riq-input" value="@ViewBag.Email" required />
+                <input type="email" autocomplete="email" name="email" class="riq-input" value="@ViewBag.Email" required />
             </div>
             <div class="mb-4">
                 <label class="riq-label">Password</label>
-                <input type="password" name="password" class="riq-input" required />
+                <input type="password" autocomplete="current-password" name="password" class="riq-input" required />
             </div>
             <button type="submit" class="btn-dark-riq w-100 mb-3">Sign In</button>
             <div class="text-center small text-secondary">
-                New here? <a asp-action="Signup">Create an account</a>
+                New here? <a asp-action="Signup" asp-route-returnUrl="@ViewBag.ReturnUrl">Create an account</a>
             </div>
         </form>
     </div>

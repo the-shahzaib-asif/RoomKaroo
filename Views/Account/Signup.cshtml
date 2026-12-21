@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Sign Up";
 }
 
@@ -13,21 +13,18 @@
         }
 
         <form method="post" asp-controller="Account" asp-action="Signup">
+            <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
             <div class="mb-3">
                 <label class="riq-label">Full Name</label>
-                <input type="text" name="fullName" class="riq-input" value="@ViewBag.FullName" required />
+                <input type="text" name="fullName" maxlength="100" autocomplete="name" class="riq-input" value="@ViewBag.FullName" required />
             </div>
             <div class="mb-3">
                 <label class="riq-label">Email Address</label>
-                <input type="email" name="email" class="riq-input" value="@ViewBag.Email" required />
-            </div>
-            <div class="mb-3">
-                <label class="riq-label">WhatsApp Number</label>
-                <input type="text" name="whatsAppNumber" class="riq-input" placeholder="923001234567" value="@ViewBag.WhatsAppNumber" required />
+                <input type="email" maxlength="150" autocomplete="email" name="email" class="riq-input" value="@ViewBag.Email" required />
             </div>
             <div class="mb-3">
                 <label class="riq-label">Password (Min 6 chars)</label>
-                <input type="password" name="password" class="riq-input" required />
+                <input type="password" minlength="6" autocomplete="new-password" name="password" class="riq-input" required />
             </div>
             <div class="mb-4">
                 <label class="riq-label">Account Role</label>
@@ -38,7 +35,7 @@
             </div>
             <button type="submit" class="btn-dark-riq w-100 mb-3">Create account</button>
             <div class="text-center small text-secondary">
-                Already registered? <a asp-action="Login">Sign In</a>
+                Already registered? <a asp-action="Login" asp-route-returnUrl="@ViewBag.ReturnUrl">Sign In</a>
             </div>
         </form>
     </div>

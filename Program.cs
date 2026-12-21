@@ -16,6 +16,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 // 2. Customized ASP.NET Core Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
+    options.User.RequireUniqueEmail = true;
     options.Password.RequireDigit = false;
     options.Password.RequiredLength = 6;
     options.Password.RequireNonAlphanumeric = false;
@@ -27,9 +28,15 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    // A fresh cookie issues Identity roles for accounts created before the upgrade.
+    options.Cookie.Name = "RoomKaroo.Identity.v2";
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
+
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy("PublishHostel", policy => policy.RequireRole("Lister")
+        .RequireClaim("permission", "hostel.publish")));
 
 // 3. Dependency Injection (D.I) for 4 Dapper Repositories
 builder.Services.AddScoped<IHostelRepository, HostelRepository>();
