@@ -1,10 +1,8 @@
 @model RoomIQ.Models.Hostel
 @{
     var canSave = ViewBag.CanSave as bool? ?? false;
-    var savedIds = ViewBag.SavedIds as List<int> ?? new List<int>();
-    bool isSaved = savedIds.Contains(Model.Id);
 }
-<div class="col-md-4">
+<div class="col-sm-6 col-lg-4">
     <div class="riq-card riq-card-clickable">
         <a asp-controller="Home" asp-action="Details" asp-route-id="@Model.Id">
             <img src="@Model.ImageUrl" alt="@Model.Name" class="riq-card-img" />
@@ -16,16 +14,17 @@
                     <span class="riq-tag">@Model.Gender</span>
                     @if (canSave)
                     {
-                        <button type="button" class="btn-outline-riq py-0 px-2 small btn-save" data-id="@Model.Id">
-                            @(isSaved ? "Saved" : "Save")
-                        </button>
+                        <partial name="_SaveHostel" model="Model" />
                     }
                 </div>
             </div>
             <a asp-controller="Home" asp-action="Details" asp-route-id="@Model.Id" class="text-decoration-none text-dark">
                 <h5 class="fw-bold mb-1">@Model.Name</h5>
             </a>
-            <p class="small text-secondary mb-2">@Model.Address</p>
+            @if (!string.IsNullOrWhiteSpace(Model.Address) && Model.Address != $"{Model.Area}, Lahore")
+            {
+                <p class="small text-secondary mb-2">@Model.Address</p>
+            }
             <p class="small text-secondary mb-3">@Model.Facilities</p>
             <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
                 <div>

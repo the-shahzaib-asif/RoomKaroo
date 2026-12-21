@@ -1,0 +1,13 @@
+@model Hostel
+@{
+    var saved = (ViewBag.SavedIds as List<int>)?.Contains(Model.Id) == true;
+}
+<form method="post" asp-action="ToggleSaveAjax" class="save-form"
+      data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
+              data-ajax-success="Room.saved" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+    <input type="hidden" name="hostelId" value="@Model.Id" />
+    <button type="submit" class="btn-outline-riq btn-save" data-id="@Model.Id"
+            aria-pressed="@saved.ToString().ToLowerInvariant()">
+        @(saved ? "Saved" : "Save")
+    </button>
+</form>

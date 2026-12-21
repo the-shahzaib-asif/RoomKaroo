@@ -14,6 +14,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     ISavedHostelRepository saves, IInquiryRepository inquiries, UserManager<ApplicationUser> users,
     RoomUpdates updates) : Controller
 {
+    private bool IsAjax => Request.Headers.XRequestedWith == "XMLHttpRequest";
     private string UserId => users.GetUserId(User)!;
     private bool IsOwner => User.IsInRole("Lister");
 
@@ -31,7 +32,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     {
         if (IsOwner) return RedirectToAction(nameof(ListerDashboard));
         await LoadSavesAsync();
-        return View((await hostels.GetLatestAsync()).ToList());
+        var latest = (await hostels.GetLatestAsync()).ToList();
+        return IsAjax ? PartialView("_HostelGrid", latest) : View(latest);
     }
 
     [AllowAnonymous, HttpGet]
@@ -47,7 +49,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     {
         var hostel = await hostels.GetByIdAsync(id);
         if (hostel == null) return NotFound();
-        ViewBag.IsSaved = (await LoadSavesAsync()).Contains(id);
+        await LoadSavesAsync();
         ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
         return View(hostel);
     }
@@ -96,7 +98,8 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> ListerDashboard()
     {
         ViewBag.Inquiries = (await inquiries.GetByOwnerAsync(UserId)).ToList();
-        return View((await hostels.GetByOwnerAsync(UserId)).ToList());
+        var listings = (await hostels.GetByOwnerAsync(UserId)).ToList();
+        return IsAjax ? PartialView("_OwnerPanel", listings) : View(listings);
     }
 
     private static bool ValidCategory(string area, string gender) =>
@@ -104,7 +107,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
 
     [HttpPost]
     [Authorize(Roles = "Lister", Policy = "PublishHostel")]
-    public async Task<IActionResult> AddHostelAjax([FromBody] ListingInput? input)
+    public async Task<IActionResult> AddHostelAjax([FromForm] ListingInput? input)
     {
         if (input == null || !ModelState.IsValid || !ValidCategory(input.Area, input.Gender))
             return BadRequest(new { message = "Check the listing details, rent and number of beds." });
@@ -132,7 +135,11 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     }
 
     [Authorize(Roles = "Finder")]
-    public async Task<IActionResult> Roommates() => View((await roommates.GetAllAsync()).ToList());
+    public async Task<IActionResult> Roommates()
+    {
+        var posts = (await roommates.GetAllAsync()).ToList();
+        return IsAjax ? PartialView("_RoommateList", posts) : View(posts);
+    }
 
     [HttpPost]
     [Authorize(Roles = "Finder")]
@@ -164,7 +171,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> Messages()
     {
         var items = IsOwner ? await inquiries.GetByOwnerAsync(UserId) : await inquiries.GetByStudentAsync(UserId);
-        return View(items.ToList());
+        return IsAjax ? PartialView("_Inbox", items.ToList()) : View(items.ToList());
     }
 
     [AllowAnonymous]

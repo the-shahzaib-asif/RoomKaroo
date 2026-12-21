@@ -1,0 +1,39 @@
+@model List<Inquiry>
+@{
+    bool owner = User.IsInRole("Lister");
+    int.TryParse(ViewContext.RouteData.Values["id"]?.ToString(), out var selectedId);
+    var selected = Model.FirstOrDefault(i => i.Id == selectedId) ?? Model.FirstOrDefault();
+}
+
+@if (selected == null)
+{
+    <div class="riq-box py-5 text-center">
+        <h2 class="h5 fw-bold">No inquiries yet</h2>
+        <p class="text-secondary">@(owner ? "Student inquiries will appear here when someone asks about your listing." : "Open a hostel and send your first question.")</p>
+        <a asp-action="@(owner ? "ListerDashboard" : "FinderHome")" class="btn-dark-riq">@(owner ? "Manage listings" : "Explore hostels")</a>
+    </div>
+}
+else
+{
+    <div class="inbox-grid riq-box p-0">
+        <nav class="inbox-side" aria-label="Inquiries">
+            <h2 class="riq-label p-3 mb-0">@(owner ? "Received" : "Sent") · @Model.Count</h2>
+            @foreach (var item in Model)
+            {
+                <a asp-action="Messages" asp-route-id="@item.Id" asp-fragment="reading"
+                   class="inbox-link @(item.Id == selected.Id ? "selected" : "")" aria-current="@(item.Id == selected.Id ? "true" : "false")">
+                    <strong class="text-truncate">@(owner ? item.StudentName : item.HostelName)</strong>
+                    <span class="small text-truncate">@item.Message</span>
+                    <small>@item.CreatedAt.ToString("dd MMM · h:mm tt")</small>
+                </a>
+            }
+        </nav>
+        <article class="inbox-reading" id="reading">
+            <span class="riq-tag">@(owner ? "Received inquiry" : "Sent inquiry")</span>
+            <h2 class="h4 fw-bold mt-3 mb-1">@selected.HostelName</h2>
+            <div class="small text-secondary">@(owner ? $"From {selected.StudentName}" : $"To {selected.OwnerName}") · @selected.CreatedAt.ToString("dd MMM yyyy, h:mm tt")</div>
+            <p class="inbox-message">@selected.Message</p>
+            <a asp-action="Details" asp-route-id="@selected.HostelId" class="btn-outline-riq">View hostel</a>
+        </article>
+    </div>
+}

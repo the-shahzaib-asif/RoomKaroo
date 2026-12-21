@@ -1,4 +1,3 @@
-@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     bool owner = User.IsInRole("Lister");
     var page = ViewContext.RouteData.Values["action"]?.ToString();
@@ -8,12 +7,11 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="csrf-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken" />
     <title>@ViewData["Title"] · RoomKaroo</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
-<body data-save="@Url.Action("ToggleSaveAjax", "Home", new { area = "" })">
+<body>
     <header class="riq-nav sticky-top">
         <div class="container nav-frame">
             <a class="riq-logo" asp-area="" asp-controller="Home" asp-action="@(owner ? "ListerDashboard" : "Index")">Room<span>Karoo</span></a>
@@ -40,6 +38,7 @@
         </div>
     </footer>
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/jquery-ajax-unobtrusive/jquery.unobtrusive-ajax.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
     <script src="~/js/live.js" asp-append-version="true"></script>

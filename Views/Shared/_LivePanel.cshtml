@@ -1,0 +1,5 @@
+@model string
+<form hidden id="refreshPanel" method="get" action="@Context.Request.Path"
+      data-ajax="true" data-ajax-method="GET" data-ajax-update="#@Model"
+      data-ajax-begin="Room.begin" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
+</form>

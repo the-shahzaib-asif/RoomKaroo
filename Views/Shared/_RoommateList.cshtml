@@ -1,0 +1,9 @@
+@model List<RoommatePost>
+@if (!Model.Any())
+{
+    <p class="riq-box text-secondary">No ads yet. Post one to get started.</p>
+}
+@foreach (var post in Model)
+{
+    <partial name="_RoommateCard" model="post" />
+}

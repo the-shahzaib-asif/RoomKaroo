@@ -12,7 +12,13 @@
         <span class="small fw-semibold">Budget: Rs. @Model.Budget.ToString("N0")/mo</span>
         @if (Model.StudentId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value && Model.StudentId != null)
         {
-            <button type="button" data-remove="@Url.Action("DeleteRoommateAjax")" data-id="@Model.Id" class="btn-outline-riq small py-1 px-2 text-danger">Delete my ad</button>
+            <form method="post" asp-action="DeleteRoommateAjax"
+                  data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
+                  data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
+                  data-ajax-confirm="Delete your roommate ad?">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn-outline-riq delete-button" data-id="@Model.Id">Delete my ad</button>
+            </form>
         }
     </div>
 </div>

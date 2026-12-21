@@ -1,7 +1,6 @@
 @model RoomIQ.Models.Hostel
 @{
     ViewData["Title"] = Model.Name;
-    bool isSaved = ViewBag.IsSaved ?? false;
     var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
     var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
     var mapUrl = $"https://www.google.com/maps/search/?api=1&query={System.Net.WebUtility.UrlEncode(Model.Address)}";
@@ -26,16 +25,14 @@
                         </div>
                         @if (ViewBag.CanSave)
                         {
-                            <button type="button" id="btnDetailSave" class="btn-save btn-outline-riq py-1 px-3 small" data-id="@Model.Id">
-                                @(isSaved ? "Saved" : "Save")
-                            </button>
+                            <partial name="_SaveHostel" model="Model" />
                         }
                     </div>
 
                     <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">@Model.Name</h2>
                     <div class="d-flex flex-wrap align-items-center gap-3 text-secondary small mb-4">
                         <span>@Model.Address</span>
-                        <a href="@mapUrl" target="_blank" class="text-decoration-none fw-medium">View on Google Maps ↗</a>
+                        <a href="@mapUrl" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-medium">View on Google Maps ↗</a>
                     </div>
 
                     <h6 class="riq-label mb-2">About This Hostel</h6>
@@ -69,7 +66,9 @@
                 </div>
                 @if (User.IsInRole("Finder") && Model.OwnerId != null)
                 {
-                    <form id="inquiryForm" class="pt-3 border-top" asp-action="SendInquiryAjax" method="post">
+                    <form id="inquiryForm" class="pt-3 border-top" asp-action="SendInquiryAjax" method="post"
+                          data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
+              data-ajax-success="Room.inquired" data-ajax-failure="Room.failed" data-ajax-complete="Room.done">
                         <input type="hidden" name="hostelId" value="@Model.Id" />
                         <label for="inqMsg" class="fw-bold mb-2">Ask the owner</label>
                         <textarea id="inqMsg" name="message" maxlength="500" rows="3" required class="riq-input mb-2" placeholder="Ask about meals, visits or availability"></textarea>

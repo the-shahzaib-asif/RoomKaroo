@@ -30,6 +30,7 @@
         <a asp-controller="Home" asp-action="FinderHome" class="small text-decoration-none">View all →</a>
     </div>
 
+    <partial name="_LivePanel" model="@("featured")" />
     <div class="row g-4" id="featured" data-refresh="ListingsChanged">
         <partial name="_HostelGrid" model="Model" />
     </div>

@@ -1,111 +1,96 @@
+// Microsoft jQuery Unobtrusive Ajax submits the forms and replaces data-ajax-update targets.
 (() => {
-    const $grid = $("#hostelGrid");
-    const $feedback = $("#feedback");
-    let noticeTimer;
-    function notify(message, error = false) {
+    const filters = document.getElementById("filters");
+    const panel = document.getElementById("refreshPanel");
+    const feedback = document.getElementById("feedback");
+    let noticeTimer, refreshTimer, filterTimer;
+
+    function notify(message, isError = false) {
         clearTimeout(noticeTimer);
-        $feedback.text(message).toggleClass("error", error).prop("hidden", false);
-        noticeTimer = setTimeout(() => $feedback.prop("hidden", true), 4200);
-    }
-    function failure(xhr) {
-        if (xhr.statusText === "abort") return;
-        notify(xhr.responseJSON?.message || (xhr.status === 400
-            ? "Check your details or refresh the page and try again."
-            : "Could not complete the request. Please try again."), true);
-    }
-    function post(url, data, button, success, json = false) {
-        const $button = $(button);
-        if ($button.prop("disabled")) return;
-        $button.prop("disabled", true);
-        $.ajax({
-            url, type: "POST", dataType: "json",
-            headers: { RequestVerificationToken: $('meta[name="csrf-token"]').attr("content") },
-            data: json ? JSON.stringify(data) : data,
-            contentType: json ? "application/json" : "application/x-www-form-urlencoded; charset=UTF-8"
-        }).done(success).fail(failure).always(() => $button.prop("disabled", false));
+        feedback.textContent = message;
+        feedback.classList.toggle("error", isError);
+        feedback.hidden = false;
+        noticeTimer = setTimeout(() => feedback.hidden = true, 4200);
     }
 
-    let filterRequest, filterTimer;
     function filter() {
-        if (!$grid.length) return;
-        filterRequest?.abort();
-        const price = document.getElementById("filterPrice");
-        if (!price.checkValidity()) {
-            $("#resultCount").text("Enter a valid rent");
-            return;
-        }
-        filterRequest = $.get($grid.data("filter"), {
-            search: $("#searchBox").val(), area: $("#filterArea").val(),
-            gender: $("#genderPills .active").data("gender"), maxPrice: price.value,
-            savedOnly: $("#savedOnly").is(":checked")
-        }).done(html => {
-            $grid.html(html);
-            const count = $grid.find(".riq-card").length;
-            $("#resultCount").text(count + (count === 1 ? " hostel found" : " hostels found"));
-        }).fail(failure);
-    }
-    $("#genderPills button").on("click", function () {
-        $("#genderPills button").removeClass("active").attr("aria-pressed", "false");
-        $(this).addClass("active").attr("aria-pressed", "true");
-        filter();
-    });
-    $("#filterArea, #savedOnly").on("change", filter);
-    $("#searchBox, #filterPrice").on("input", () => {
-        filterRequest?.abort();
         clearTimeout(filterTimer);
-        filterTimer = setTimeout(filter, 220);
-    });
-    $(document).on("click", ".btn-save", function () {
-        post(document.body.dataset.save, { hostelId: this.dataset.id }, this, res => {
-            $(this).text(res.saved ? "Saved" : "Save").attr("aria-pressed", res.saved);
-            if ($("#savedOnly").is(":checked") || filterRequest?.readyState === 1) filter();
-        });
-    });
+        const valid = filters.checkValidity();
+        document.getElementById("filterAlert").textContent = valid ? "" : "Enter a positive whole number for rent.";
+        if (valid) filters.requestSubmit();
+    }
 
-    // Refresh only the changing panel so form drafts, search filters and focus survive.
-    let panelRequest, refreshTimer;
-    function refresh(event) {
-        if (event === "ListingsChanged" || event === "all") filter();
-        const panel = document.querySelector("[data-refresh]");
-        if (!panel || (event !== "all" && !panel.dataset.refresh.split(" ").includes(event))) return;
+    function refresh() {
         clearTimeout(refreshTimer);
         refreshTimer = setTimeout(() => {
-            panelRequest?.abort();
-            panelRequest = $.get(location.pathname + location.search).done(html => {
-                const next = new DOMParser().parseFromString(html, "text/html").getElementById(panel.id);
-                if (!next) return notify("Please refresh to sign in again.", true);
-                const scroll = panel.querySelector(".inbox-side")?.scrollTop;
-                panel.replaceChildren(...next.childNodes);
-                if (scroll) panel.querySelector(".inbox-side")?.scrollTo(0, scroll);
-            }).fail(failure);
-        }, 100);
+            if (filters) filter();
+            else panel?.requestSubmit();
+        }, 90);
     }
-    document.addEventListener("room:update", event => refresh(event.detail));
-    $("#inquiryForm, #roommateForm, #addHostelForm").on("submit", function (event) {
-        event.preventDefault();
-        const listing = this.id === "addHostelForm";
-        const inquiry = this.id === "inquiryForm";
-        const data = listing ? {
-            name: $("#hName").val(), area: $("#hArea").val(), gender: $("#hGender").val(),
-            price: Number($("#hPrice").val()), availableBeds: Number($("#hBeds").val()),
-            facilities: $("#hFacilities").val(), address: $("#hAddress").val(),
-            description: $("#hDescription").val()
-        } : $(this).serialize();
-        post(this.action, data, this.querySelector("button"), () => {
-            this.reset();
-            if (inquiry) $("#inqFeedback").addClass("text-success").text("Inquiry sent to the owner.");
-            else {
-                refresh(listing ? "ListingsChanged" : "RoommatesChanged");
-                notify(listing ? "Hostel published." : "Ad published.");
+
+    // Callbacks are resolved by name from the Razor forms' data-ajax attributes.
+    window.Room = {
+        begin(xhr) {
+            if (this.method === "get") {
+                this.pending?.abort();
+                this.scrollPosition = document.querySelector(".inbox-side")?.scrollTop;
+            } else {
+                if (this.pending) return false;
+                this.querySelector("button").disabled = true;
             }
-        }, listing);
+            this.pending = xhr;
+            this.setAttribute("aria-busy", "true");
+        },
+        done(xhr) {
+            if (this.pending !== xhr) return;
+            this.pending = null;
+            this.removeAttribute("aria-busy");
+            if (this.method === "post") this.querySelector("button").disabled = false;
+            if (this.scrollPosition) document.querySelector(".inbox-side")?.scrollTo(0, this.scrollPosition);
+        },
+        failed(xhr) {
+            if (xhr.statusText === "abort") return;
+            notify(xhr.responseJSON?.message || "Could not complete the request. Refresh and try again.", true);
+        },
+        filtered() {
+            const count = document.querySelectorAll("#hostelGrid .riq-card").length;
+            document.getElementById("resultCount").textContent = count + (count === 1 ? " hostel found" : " hostels found");
+        },
+        saved(result) {
+            const button = this.querySelector(".btn-save");
+            button.textContent = result.saved ? "Saved" : "Save";
+            button.setAttribute("aria-pressed", String(result.saved));
+            if (filters && (filters.pending || filters.elements.savedOnly.checked)) refresh();
+        },
+        inquired() {
+            this.reset();
+            const status = document.getElementById("inqFeedback");
+            status.textContent = "Inquiry sent to the owner.";
+            status.classList.add("text-success");
+        },
+        published() {
+            this.reset();
+            notify(this.id === "addHostelForm" ? "Hostel published." : "Ad published.");
+            refresh();
+        },
+        removed() {
+            notify(this.closest("#ownerPanel") ? "Listing deleted." : "Ad deleted.");
+            refresh();
+        }
+    };
+
+    filters?.addEventListener("input", event => {
+        filters.pending?.abort();
+        clearTimeout(filterTimer);
+        if (event.target.matches("input[type=search], input[type=number]")) filterTimer = setTimeout(filter, 200);
+        else filter();
     });
-    $(document).on("click", "[data-remove]", function () {
-        const hostel = this.closest("#ownerPanel");
-        if (!confirm(hostel ? "Delete this listing, its inquiries and saves?" : "Delete your roommate ad?")) return;
-        post(this.dataset.remove, { id: this.dataset.id }, this, () => {
-            refresh(hostel ? "ListingsChanged" : "RoommatesChanged");
-            notify(hostel ? "Listing deleted." : "Ad deleted.");
-        });
+    filters?.addEventListener("reset", () => setTimeout(filter, 0));
+    document.getElementById("inqMsg")?.addEventListener("input", () => {
+        document.getElementById("inqFeedback").textContent = "";
+    });
+    document.addEventListener("room:update", event => {
+        const active = document.querySelector("[data-refresh]");
+        if (active && (event.detail === "all" || active.dataset.refresh.split(" ").includes(event.detail))) refresh();
     });
 })();

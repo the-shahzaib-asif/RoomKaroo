@@ -1,0 +1,40 @@
+@model List<Hostel>
+@{
+    var inquiries = ViewBag.Inquiries as List<Inquiry> ?? new List<Inquiry>();
+}
+
+<div class="riq-box mb-4">
+    <h4 class="fw-bold">Your hostels <span class="riq-tag">@Model.Count</span></h4>
+    @if (!Model.Any()) { <p class="text-secondary mb-0">Your first listing will appear here.</p> }
+    @foreach (var h in Model)
+    {
+        <article class="listing-row">
+            <div>
+                <a class="fw-semibold text-dark" asp-action="Details" asp-route-id="@h.Id">@h.Name</a>
+                <div class="small text-secondary">@h.Area · @h.Gender · @(h.AvailableBeds == 0 ? "Full" : $"{h.AvailableBeds} bed{(h.AvailableBeds == 1 ? "" : "s")} available")</div>
+            </div>
+            <span class="fw-semibold small">Rs. @h.Price.ToString("N0")/mo</span>
+            <form method="post" asp-action="DeleteHostelAjax"
+                  data-ajax="true" data-ajax-method="POST" data-ajax-begin="Room.begin"
+                  data-ajax-success="Room.removed" data-ajax-failure="Room.failed" data-ajax-complete="Room.done"
+                  data-ajax-confirm="Delete this listing, its inquiries and saves?">
+                <input type="hidden" name="id" value="@h.Id" />
+                <button type="submit" class="btn-outline-riq delete-button" data-id="@h.Id">Delete</button>
+            </form>
+        </article>
+    }
+</div>
+<div class="riq-box">
+    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+        <h5 class="fw-bold mb-0">Recent inquiries</h5>
+        <a asp-action="Messages" class="small">View all (@inquiries.Count)</a>
+    </div>
+    @if (!inquiries.Any()) { <p class="text-secondary small mb-0 mt-3">No student inquiries yet.</p> }
+    @foreach (var item in inquiries.Take(4))
+    {
+        <a asp-action="Messages" asp-route-id="@item.Id" class="inquiry-preview">
+            <strong>@item.StudentName</strong> · @item.HostelName
+            <span class="text-truncate d-block text-secondary">@item.Message</span>
+        </a>
+    }
+</div>

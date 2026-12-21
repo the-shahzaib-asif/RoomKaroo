@@ -1,49 +1,54 @@
-@model List<RoomIQ.Models.Hostel>
+@model List<Hostel>
 @{
-    ViewData["Title"] = "Explore Hostels";
-    var canSave = ViewBag.CanSave as bool? ?? false;
+    ViewData["Title"] = "Explore hostels";
 }
 
 <div class="container mt-5">
-    <!-- Search Header -->
-    <div class="riq-box p-4 mb-4">
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3">
-            <div>
-                <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Find Your Hostel in Lahore</h2>
-                <p class="text-secondary small mb-0">Search by hostel name, area, university, or facility.</p>
-            </div>
-            <span id="resultCount" class="riq-tag mt-2 mt-md-0">@Model.Count @(Model.Count == 1 ? "hostel" : "hostels") found</span>
+    <div class="page-heading">
+        <div>
+            <h1>Explore hostels</h1>
+            <p>Find a place in Lahore by area, rent and facilities.</p>
         </div>
-
-        <div class="mb-3">
-            <input type="search" maxlength="150" aria-label="Search hostels" id="searchBox" class="riq-input py-2" placeholder="Search by name, area (e.g. Johar Town, PUCIT, AC)..." />
-        </div>
-
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div class="d-flex flex-wrap gap-2" id="genderPills">
-                <button type="button" class="riq-pill active" data-gender="All">All Hostels</button>
-                <button type="button" class="riq-pill" data-gender="Boys">Boys Hostels</button>
-                <button type="button" class="riq-pill" data-gender="Girls">Girls Hostels</button>
-            </div>
-
-            <div class="d-flex flex-wrap gap-2">
-                <select aria-label="Filter by area" id="filterArea" class="riq-input" style="width: 170px;">
-                    <option value="All">All Areas</option>
-                    <option value="Johar Town">Johar Town</option>
-                    <option value="Model Town">Model Town</option>
-                    <option value="Anarkali">Anarkali</option>
-                    <option value="Gulberg">Gulberg</option>
-                </select>
-                <input type="number" min="1" max="2147483647" aria-label="Maximum monthly rent in PKR" id="filterPrice" class="riq-input" style="width: 165px;" placeholder="Max Rent (PKR)" />
-            </div>
-        </div>
-        @if (canSave)
-        {
-            <label class="mt-3 small fw-semibold"><input type="checkbox" id="savedOnly" class="me-2" />Saved hostels only</label>
-        }
+        <span id="resultCount" class="riq-tag" role="status">@Model.Count @(Model.Count == 1 ? "hostel" : "hostels") found</span>
     </div>
-
-    <div id="hostelGrid" data-filter="@Url.Action("FilterHostelsAjax")" class="row g-4">
+    <form id="filters" asp-action="FilterHostelsAjax" method="get" class="riq-box mb-4"
+          data-ajax="true" data-ajax-method="GET" data-ajax-update="#hostelGrid" data-ajax-mode="replace"
+          data-ajax-begin="Room.begin" data-ajax-complete="Room.done"
+          data-ajax-success="Room.filtered" data-ajax-failure="Room.failed">
+        <div class="filter-fields">
+            <div>
+                <label for="searchBox" class="riq-label">Search</label>
+                <input type="search" id="searchBox" name="search" maxlength="150" class="riq-input" placeholder="Hostel, area or facility" />
+            </div>
+            <div>
+                <label for="filterArea" class="riq-label">Area</label>
+                <select id="filterArea" name="area" class="riq-input">
+                    <option value="All">All areas</option>
+                    <partial name="_AreaOptions" />
+                </select>
+            </div>
+            <div>
+                <label for="filterPrice" class="riq-label">Max rent (Rs.)</label>
+                <input type="number" min="1" max="2147483647" placeholder="Any rent" id="filterPrice" name="maxPrice" class="riq-input" />
+            </div>
+        </div>
+        <div class="filter-actions">
+            <div id="genderPills" role="group" aria-label="Hostel type">
+                @foreach (var type in new[] { "All", "Boys", "Girls" })
+                {
+                    <input type="radio" class="btn-check" name="gender" value="@type" id="gender-@type" checked="@(type == "All")" />
+                    <label class="riq-pill" for="gender-@type">@type</label>
+                }
+            </div>
+            @if (User.IsInRole("Finder"))
+            {
+                <label class="small fw-semibold"><input type="checkbox" id="savedOnly" name="savedOnly" value="true" /> Saved only</label>
+            }
+            <button class="reset-filters" type="reset">Clear filters</button>
+        </div>
+        <span class="small text-danger" role="alert" id="filterAlert"></span>
+    </form>
+    <div id="hostelGrid" class="row g-4" data-refresh="ListingsChanged">
         <partial name="_HostelGrid" model="Model" />
     </div>
 </div>
