@@ -26,7 +26,6 @@
         document.getElementById("confirmTitle").textContent = form.dataset.confirm;
         document.getElementById("confirmBody").textContent = form.dataset.description;
         accept.textContent = form.dataset.accept;
-        accept.classList.toggle("danger", form.dataset.danger === "yes");
         dialog.showModal();
     }, true);
     document.getElementById("cancelAction").onclick = () => dialog.close();
@@ -91,7 +90,7 @@
             this.reset();
             const status = document.getElementById("inqFeedback");
             status.textContent = "Inquiry sent to the owner.";
-            status.classList.add("text-success");
+            status.classList.add("fw-semibold");
             document.getElementById("openChat").href = result.url;
         },
         published() {
