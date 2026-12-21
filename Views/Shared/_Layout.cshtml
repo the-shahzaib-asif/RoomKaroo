@@ -59,10 +59,47 @@
         @RenderBody()
     </main>
 
-    <footer class="border-top py-4 mt-5 bg-white">
-        <div class="container d-flex flex-column flex-md-row justify-content-between gap-1 small text-secondary">
-            <span><strong>RoomKaroo</strong> — Student Housing Directory</span>
-            <span>Lahore, Pakistan</span>
+    <footer class="rq-footer">
+        <div class="container">
+            <div class="row g-4 py-5">
+                <div class="col-md-4">
+                    <div class="rq-footer-logo mb-2">RoomKaroo</div>
+                    <p class="small mb-0" style="max-width: 280px;">
+                        Find student hostels near PUCIT and other Lahore universities.
+                        Direct owner contact — no middlemen, no commission.
+                    </p>
+                </div>
+                <div class="col-6 col-md-4">
+                    <h6 class="rq-footer-heading">Quick Links</h6>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li><a asp-controller="Home" asp-action="Index" class="rq-footer-link">Home</a></li>
+                        <li><a asp-controller="Home" asp-action="FinderHome" class="rq-footer-link">Explore Hostels</a></li>
+                        <li><a asp-controller="Home" asp-action="Roommates" class="rq-footer-link">Roommates</a></li>
+                        @if (currentUser != null)
+                        {
+                            <li><a asp-controller="Account" asp-action="Logout" class="rq-footer-link">Logout</a></li>
+                        }
+                        else
+                        {
+                            <li><a asp-controller="Account" asp-action="Login" class="rq-footer-link">Login</a></li>
+                            <li><a asp-controller="Account" asp-action="Signup" class="rq-footer-link">Sign Up</a></li>
+                        }
+                    </ul>
+                </div>
+                <div class="col-6 col-md-4">
+                    <h6 class="rq-footer-heading">Areas Covered</h6>
+                    <ul class="list-unstyled small d-flex flex-column gap-2 mb-0">
+                        <li>Johar Town</li>
+                        <li>Model Town</li>
+                        <li>Gulberg</li>
+                        <li>Anarkali</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-top rq-footer-bottom d-flex flex-column flex-md-row justify-content-between gap-1 small">
+                <span>© @DateTime.Now.Year RoomKaroo. All rights reserved.</span>
+                <span>Made with ❤️ for Pakistani students</span>
+            </div>
         </div>
     </footer>
 
