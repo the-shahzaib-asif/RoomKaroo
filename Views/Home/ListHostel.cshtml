@@ -47,7 +47,7 @@
                 </div>
                 <div class="span-all">
                     <label for="hAddress" class="riq-label">Street address <span>(optional)</span></label>
-                    <input class="riq-input" id="hAddress" name="Address" value="@Model?.Address" maxlength="250" placeholder="House number, street and nearby landmark" />
+                    <input class="riq-input" id="hAddress" name="Address" value="@Model?.Address" maxlength="250" placeholder="Street and landmark" />
                 </div>
                 <div>
                     <label for="hPrice" class="riq-label">Monthly rent (PKR)</label>
@@ -99,7 +99,7 @@
             </section>
             <section class="riq-box">
                 <h2>Amenities</h2>
-                <p class="small text-secondary">Select what’s included or add your own.</p>
+                <p class="small text-secondary">Select at least one or add your own.</p>
                 <div class="amenity-options">
                     @foreach (var item in amenities)
                     {
