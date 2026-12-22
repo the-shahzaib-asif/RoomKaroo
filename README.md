@@ -6,7 +6,8 @@ RoomKaroo is an ASP.NET Core MVC project for finding hostels and roommates in La
 
 1. Open `RoomIQ.sln` in Visual Studio with the ASP.NET and web development workload and LocalDB installed.
 2. For a new development database, open **Manage User Secrets** on the RoomIQ project. Set `Admin:Password` to a unique local password before the first run. Use a secret provider for deployed environments. Keep credentials out of Git.
-3. Select the HTTPS launch profile and run the project. Startup applies Identity migrations and initializes the application tables. Back up existing databases first.
+3. Run `dotnet dev-certs https --check --trust` in a terminal under your Windows account. If the development certificate is missing or untrusted, run `dotnet dev-certs https --trust` and accept the localhost certificate prompt. Reopen the browser after adding trust.
+4. Select **https** and run the project at [https://localhost:7175](https://localhost:7175). This profile also redirects HTTP port 5104 to HTTPS. Startup applies Identity migrations and initializes the application tables. Back up existing databases first.
 
 The first startup with a configured password creates one administrator at `admin@roomkaroo.local` if no administrator exists. Changing the configuration later does not reset that account. Registration is limited to students and owners.
 
