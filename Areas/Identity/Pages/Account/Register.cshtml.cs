@@ -18,6 +18,7 @@ namespace RoomIQ.Areas.Identity.Pages.Account
     [AllowAnonymous]
     public class RegisterModel : PageModel
     {
+        private const string EmailInUse = "This email is already registered. Please sign in.";
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IUserStore<ApplicationUser> _userStore;
@@ -97,7 +98,7 @@ namespace RoomIQ.Areas.Identity.Pages.Account
             }
             catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
             {
-                ModelState.AddModelError(string.Empty, "This email is already registered. Please sign in.");
+                ModelState.AddModelError("Input.Email", EmailInUse);
                 return Page();
             }
             catch (RetryLimitExceededException ex)
@@ -109,8 +110,16 @@ namespace RoomIQ.Areas.Identity.Pages.Account
 
             if (!result.Succeeded)
             {
+                // The email is also the Identity username. Show a single field error for either duplicate.
+                var duplicate = false;
                 foreach (var error in result.Errors)
-                    ModelState.AddModelError(string.Empty, error.Description);
+                {
+                    if (error.Code is nameof(IdentityErrorDescriber.DuplicateUserName) or nameof(IdentityErrorDescriber.DuplicateEmail))
+                        duplicate = true;
+                    else
+                        ModelState.AddModelError(string.Empty, error.Description);
+                }
+                if (duplicate) ModelState.AddModelError("Input.Email", EmailInUse);
                 return Page();
             }
 
