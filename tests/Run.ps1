@@ -7,6 +7,8 @@ $created = $false
 $testApp = $null
 $log = Join-Path ([IO.Path]::GetTempPath()) "$dbName.log"
 $errors = "$log.errors"
+$https = $env:ROOMIQ_TEST_HTTPS -eq '1'
+$publicCert = "$log.pem"
 
 Push-Location -LiteralPath $root
 try {
@@ -19,12 +21,12 @@ try {
     $env:ConnectionStrings__DefaultConnection = "Server=$instance;Database=$dbName;Trusted_Connection=True;TrustServerCertificate=True;"
     $env:ASPNETCORE_ENVIRONMENT = 'Development'
     $env:Admin__Password = "Qa!$([guid]::NewGuid())"
-    $env:ASPNETCORE_URLS = 'http://127.0.0.1:0'
+    $env:ASPNETCORE_URLS = if ($https) { 'https://127.0.0.1:0' } else { 'http://127.0.0.1:0' }
     $testApp = Start-Process -FilePath dotnet -ArgumentList '.\bin\Release\net9.0\RoomIQ.dll' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError $errors
     $address = $null
     for ($i = 0; $i -lt 180; $i++) {
         if ($testApp.HasExited) { break }
-        $match = Select-String -LiteralPath $log -Pattern 'Now listening on: (http://127\.0\.0\.1:\d+)' | Select-Object -First 1
+        $match = Select-String -LiteralPath $log -Pattern 'Now listening on: (https?://127\.0\.0\.1:\d+)' | Select-Object -First 1
         if ($match) {
             $address = $match.Matches[0].Groups[1].Value
             break
@@ -34,6 +36,21 @@ try {
     if (!$address) {
         Get-Content -LiteralPath $errors, $log -Tail 12
         throw 'Test server did not start'
+    }
+    if ($https) {
+        # Validate the local endpoint with Windows before sharing its public cert with Node.
+        $address = $address.Replace('127.0.0.1', 'localhost')
+        $client = [Net.Sockets.TcpClient]::new('127.0.0.1', ([uri]$address).Port)
+        $tls = [Net.Security.SslStream]::new($client.GetStream())
+        try {
+            $tls.AuthenticateAsClient('localhost')
+            [IO.File]::WriteAllText($publicCert, $tls.RemoteCertificate.ExportCertificatePem())
+            $env:NODE_EXTRA_CA_CERTS = $publicCert
+            Write-Output "Verified $($tls.SslProtocol) on $address"
+        } finally {
+            $tls.Dispose()
+            $client.Dispose()
+        }
     }
     node .\tests\flows.cjs $address
     if ($LASTEXITCODE -ne 0) {
@@ -53,5 +70,5 @@ finally {
         sqlcmd -S $instance -E -C -b -d master -Q "DROP DATABASE [$dbName]"
         if ($LASTEXITCODE -ne 0) { throw "Check temporary database $dbName" }
     }
-    Remove-Item -LiteralPath $log, $errors -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $log, $errors, $publicCert -ErrorAction SilentlyContinue
 }

@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const run = randomUUID().slice(0, 8);
 const baseURL = process.argv[2];
-assert.match(baseURL, /^http:\/\/127\.0\.0\.1:\d+$/, "Use npm test from the tests folder");
+assert.match(baseURL, /^(?:http:\/\/127\.0\.0\.1|https:\/\/localhost):\d+$/, "Use npm test from the tests folder");
 const tag = "Canal View Student Residence";
 const names = { Finder: ["Sara Malik", "Ayesha Khan"], Lister: ["Zain Ahmed", "Amir Ali"] };
 const preferences = "Looking for a quiet roommate near campus. Shared kitchen and Wi-Fi preferred.";
@@ -15,9 +15,14 @@ async function capture(page, name) {
   await page.screenshot({ path, fullPage: true, quality: 90 });
 }
 const errors = [];
+const secure = baseURL.startsWith("https:");
+const sockets = [];
 let count = 0;
 async function main() {
-  const browser = await chromium.launch({ channel: "chrome" });
+  const channel = process.env.ROOMIQ_BROWSER || "chrome";
+  assert.ok(["chrome", "msedge"].includes(channel), "Choose chrome or msedge");
+  const browser = await chromium.launch({ channel });
+  console.log("Browser", channel, browser.version());
   try {
     async function page() {
       const p = await browser.newPage({ baseURL });
@@ -30,7 +35,8 @@ async function main() {
         if (req.url().startsWith(baseURL) && req.failure()?.errorText !== "net::ERR_ABORTED")
           console.log("Failed request", new URL(req.url()).pathname, req.failure()?.errorText);
       });
-      await p.route("https://**", (route) => route.abort());
+      p.on("websocket", ws => sockets.push(ws.url()));
+      await p.route(url => url.origin !== baseURL && /^https?:$/.test(url.protocol), route => route.abort());
       p.on("pageerror", (e) => errors.push(e.message));
       p.on("response", (r) => {
         if (r.status() >= 500) errors.push(r.status() + " " + r.url());
@@ -76,34 +82,27 @@ async function main() {
       });
       return res.status();
     }
-    async function layout(p) {
-      for (const [width, height] of [
-        [320, 640],
-        [390, 844],
-        [768, 1024],
-        [1366, 768],
-      ]) {
-        await p.setViewportSize({ width, height });
-        const ok = await p.evaluate(() => {
-          const doc = document.documentElement;
-          const footer = document.querySelector("footer").getBoundingClientRect();
-          const main = document.querySelector("main").getBoundingClientRect();
-          return (
-            doc.scrollWidth <= innerWidth &&
-            main.bottom <= footer.top + 1 &&
-            Math.abs(footer.bottom + scrollY - doc.scrollHeight) <= 1 &&
-            footer.height <= 60
-          );
-        });
-        assert.ok(ok, "Check footer and overflow at " + width + "px on " + p.url());
-      }
-    }
+    const { layout, report } = require("./layout.cjs");
     const guest = await page();
+    await open(guest, "/Identity/Account/Lockout");
+    await layout(guest, "lockout");
+    await open(guest, "/Account/Signup?userRole=Lister");
+    check(guest.url().includes("/Identity/Account/Register") &&
+      await guest.inputValue('[name="Input.UserRole"]') === "Lister", "legacy signup link selects the owner form");
+    const missing = await guest.goto("/Home/Details/99999999");
+    check(missing.status() === 404, "missing hostel returns a 404");
+    await layout(guest, "not-found");
     await open(guest, "/Home/Messages");
     check(guest.url().includes("/Identity/Account/Login"), "guest redirected to scaffolded login");
-    await layout(guest);
+    await layout(guest, "login");
+    await guest.fill('[name="Input.Email"]', "unknown-" + run + "@example.test");
+    await guest.fill('[name="Input.Password"]', "Incorrect1!");
+    await guest.click("#login-submit");
+    await guest.getByText("Invalid email or password.").waitFor();
+    check(await guest.isVisible("#account"), "invalid credentials keep the guest on the form");
+    await layout(guest,"invalid-login");
     await open(guest, "/Identity/Account/Register");
-    await layout(guest);
+    await layout(guest, "register");
     await open(guest, "/Admin");
     check(guest.url().includes("/Identity/Account/Login"), "guest cannot open the dashboard by URL");
     check((await guest.request.post("/Admin/DecideAjax")).status() === 401, "guest cannot post decisions");
@@ -146,6 +145,7 @@ async function main() {
     }
     const [s, t] = await Promise.all([signup("Finder", 1), signup("Finder", 2)]);
     const [o, u] = await Promise.all([signup("Lister", 1), signup("Lister", 2)]);
+    await Promise.all([layout(o, "empty-owner"), layout(admin, "empty-admin")]);
     await open(guest, "/Identity/Account/Register");
     await guest.fill('[name="Input.FullName"]',"Student");
     await guest.fill('[name="Input.Email"]',s.login.email.toUpperCase());
@@ -157,8 +157,10 @@ async function main() {
     const duplicate = await guest.innerText("#registerForm");
     check((duplicate.match(/already registered/g)||[]).length===1 && !duplicate.includes("already taken"),
       "duplicate student email on owner signup produces a single inline error");
+    await layout(guest, "duplicate-email");
     await open(guest, "/Home/FinderHome");
     await open(s, "/Home/ListerDashboard");
+    await layout(s, "access-denied");
     check(s.url().includes("/Identity/Account/AccessDenied"), "student denied owner route");
     await open(s, "/Home/FinderHome");
     await open(o, "/Home/Roommates");
@@ -204,7 +206,7 @@ async function main() {
     await o.locator(".main-links a[href$=ListHostel]").click();
     await o.waitForFunction(() => window.Room?.online);
     await open(u, "/Home/ListHostel");
-    await layout(o);
+    await layout(o, "list-hostel");
     const validListing = { Name: tag, Area: "Wapda Town", Gender: "Girls", Facilities: "Wi-Fi", Price: 18765, AvailableBeds: 1 };
     check(await post(o, "AddHostel", { ...validListing, AvailableBeds: 0 }) === 400, "server rejects zero beds");
     const token = await o.locator("#addHostelForm [name=__RequestVerificationToken]").inputValue();
@@ -229,6 +231,9 @@ async function main() {
     const first = { name: "first.png", mimeType: "image/png", buffer: await o.locator(".riq-logo").screenshot() };
     const second = { name: "second.jpg", mimeType: "image/jpeg", buffer: await o.locator(".listing-page .page-heading").screenshot({type:"jpeg"}) };
     await o.setInputFiles("#hPhotos", [first, second]);
+    await o.setInputFiles("#hPhotos", [first, second, first, second, first]);
+    check(await o.isVisible("#photoError") && await o.locator("#photoPreview img").count() === 2,
+      "over-limit upload preserves the existing two gallery files");
     await o.click('#photoPreview [aria-label="Remove photo 2"]');
     await o.setInputFiles("#hPhotos", second);
     check((await o.locator("#photoPreview img").count()) === 2, "photo previews, removal and re-selection");
@@ -242,6 +247,7 @@ async function main() {
     await o.locator("#feedback").filter({ hasText: "Hostel submitted for review" }).waitFor();
     await o.waitForSelector("#publishedListing");
     check(await o.isHidden("#notificationCount"), "listing success without sender badge");
+    await layout(o, "submitted");
     await o.click("#viewPublished");
     await o.waitForSelector(".gallery-thumbs");
     check((await o.locator(".gallery-thumbs button").count()) === 2 &&
@@ -252,6 +258,17 @@ async function main() {
     await o.waitForFunction(() => document.querySelector(".detail-photo img")?.naturalWidth > 0);
     check(before !== await cover.getAttribute("src") && (await o.innerText("main")).includes("Laundry") &&
         (await o.innerText("main")).includes("Quiet rooms"), "photo switch, descriptions and amenities");
+    await o.click(".open-photo");
+    await o.locator("#photoViewer [role=status]").filter({hasText:"Photo 2 of 2"}).waitFor();
+    await o.keyboard.press("ArrowLeft");
+    await o.waitForFunction(() => document.querySelector("#photoViewer img")?.naturalWidth > 0);
+    check(await o.getAttribute("#photoViewer img", "src") === new URL(before, baseURL).href,
+      "photo viewer opens the current photo and supports keyboard navigation");
+    await layout(o, "photo-viewer");
+    await o.click('#photoViewer [data-step="1"]');
+    await o.keyboard.press("Escape");
+    check(await o.isHidden("#photoViewer") && await cover.getAttribute("src") !== before,
+      "closing the viewer preserves the selected cover");
     await open(o, "/Home/ListerDashboard");
     const requestCard = admin.locator("#review-Hostel-"+id);
     await requestCard.waitFor();
@@ -272,7 +289,7 @@ async function main() {
     check(await o.isVisible(".owner-actions a:has-text('View details')") &&
       (await o.getAttribute(".owner-actions .btn-dark-riq","href")) === (await requestCard.locator(".review-details").getAttribute("href")),
       "owner and admin cards link directly to the same listing");
-    await layout(o);
+    await layout(o, "owner-grid");
     check(!(await guest.getByText(tag).count()) && await o.isVisible('[data-state="Pending"]') &&
       !(await o.locator(".owner-stats,.inquiry-preview,.owner-columns").count()), "owner sees pending card without chat and totals");
     await o.fill("#ownerSearch", "unrelated-test");
@@ -280,7 +297,7 @@ async function main() {
     await o.click("#clearOwnerSearch");
     await o.click('[data-mode="list"]');
     check(await o.isVisible("#ownerPanel.list-view .listing-row"), "search, clear and compact owner view");
-    await layout(o);
+    await layout(o, "owner-list");
     await o.click('[data-mode="grid"]');
     await layout(admin);
     check((await guest.request.get("/Home/Details/"+id)).status()===404 &&
@@ -292,8 +309,10 @@ async function main() {
       await post(u,"EditHostel",{...validListing,id})===404,"only the author can edit a listing");
     await admin.click(".review-details");
     check(await admin.isVisible(".gallery-thumbs") && (await admin.innerText("main")).includes("Quiet rooms"),"admin can inspect full gallery and details");
+    await layout(admin, "review-details");
     await admin.click('#reviewListing [data-decision="Denied"]');
     await admin.fill("#reviewNote", "Please check the rent.");
+    await layout(admin, "deny-dialog");
     await admin.click("#confirmReview");
     await admin.waitForSelector("#reviewEmpty");
     await admin.waitForFunction(() => window.Room?.online);
@@ -311,6 +330,7 @@ async function main() {
     await badge(o,"notification",0);
     check(!(await o.inputValue("#ownerSearch")),"owner notice reveals the correct filtered-out card");
     await o.click(".edit-listing");
+    await layout(o, "edit-hostel");
     check((await o.inputValue("#hName"))===tag && (await o.locator(".current-photos img").count())===2 &&
       await o.isChecked('[name=Amenities][value="Laundry"]'), "edit preloads gallery, name and amenities");
     await o.fill("#hDescription","Edited room description");
@@ -344,7 +364,7 @@ async function main() {
       (await u.inputValue("#hName")) === "Untouched draft" && !(await u.getByText(tag).count()),
       "SignalR listing refresh scoped and draft preserved",
     );
-    await Promise.all([layout(o), layout(s), layout(guest)]);
+    await Promise.all([layout(o), layout(s, "explore"), layout(guest, "guest-explore")]);
     check((await post(u, "DeleteHostel", { id })) === 404, "owner cannot delete another listing");
     check((await post(s, "DeleteHostel", { id })) === 403, "student cannot delete listing");
     const results = s.waitForResponse(r => r.url().includes("FilterHostelsAjax") && r.url().includes("Canal"));
@@ -359,6 +379,9 @@ async function main() {
     await s.getByText("0 hostels found").waitFor();
     await s.locator("label[for=gender-Girls]").click();
     await s.getByText("1 hostel found").waitFor();
+    await s.fill("#filterPrice", "-1");
+    await s.locator("#filterAlert").filter({hasText:"positive whole number"}).waitFor();
+    check(await s.locator(".riq-card").count() === 1, "invalid rent leaves the previous results intact");
     await s.fill("#filterPrice", "18000");
     await s.getByText("0 hostels found").waitFor();
     await s.fill("#filterPrice", "18765");
@@ -379,7 +402,8 @@ async function main() {
       (await s.getAttribute(".btn-save", "aria-pressed")) === "true",
       "saved state persisted across navigation",
     );
-    await layout(s);
+    await layout(s, "details");
+    check(await s.isHidden("#openChat"), "inquiry link stays hidden until the conversation exists");
     await s.click(".btn-save");
     await s.waitForSelector('.btn-save[aria-pressed="false"] svg');
     check(
@@ -441,7 +465,7 @@ async function main() {
         && color("#notificationCount") === "rgb(206, 39, 66)";
     }), "original monochrome palette and red unread badges");
     check(await s.isHidden("#notificationCount"), "read state retained after navigation");
-    await layout(s);
+    await Promise.all([layout(s, "inbox"), layout(u, "empty-inbox")]);
 
     const send = async (p, body) => {
       await p.fill("#chatInput", body);
@@ -492,7 +516,7 @@ async function main() {
     await s.waitForSelector("#composer");
     await badge(s, "message", 0);
     check((await s.locator("#history .bubble").count()) === 6, "mobile opens persisted thread without duplicate sends");
-    await layout(s);
+    await layout(s, "thread");
     await open(o, threadPath);
     check((await o.locator("#history .bubble").count()) === 6, "owner history survives reload");
     const [a,b] = await Promise.all([invoke(o, "From owner"), invoke(s, "From student")]);
@@ -538,6 +562,11 @@ async function main() {
     await s.fill("#Budget", "18000");
     await s.fill("#Preferences", preferences);
     await s.selectOption("#Gender","Girls");
+    const adForm = {University:"PUCIT", Area:"Faisal Town", Gender:"Girls", Budget:18000, Preferences:preferences};
+    check(await post(s,"AddRoommate",{...adForm, Budget:0}) === 400 &&
+      await post(s,"AddRoommate",{...adForm, Area:"123"}) === 400 &&
+      await post(s,"AddRoommate",{...adForm, Preferences:"  "}) === 400,
+      "roommate form rejects zero budget, numeric areas and empty preferences");
     await s.click("#roommateForm button");
     await s.getByText(preferences).waitFor();
     const adId = await s.locator(".delete-button").first().getAttribute("data-id");
@@ -552,11 +581,13 @@ async function main() {
       "dashboard shows recent requests beside the live listing preview");
     await admin.click("#bell");
     await capture(admin, "admin-request");
+    await layout(admin, "notifications");
     await admin.keyboard.press("Escape");
     await roomCard.locator(".ad-details").click();
     check((await admin.innerText("#adDetails")).includes(preferences) && (await admin.innerText("#adDetails")).includes("PUCIT"),
       "roommate details include preferences and university");
     await capture(admin, "roommate-review");
+    await layout(admin, "ad-dialog");
     await admin.click('#adDetails [data-decision="Denied"]');
     await admin.fill("#reviewNote","Add your living preferences.");
     await admin.click("#confirmReview");
@@ -580,6 +611,7 @@ async function main() {
     const priorUnread = Number(await s.textContent("#messageCount"));
     check(priorUnread === 0, "viewing the latest hostel message clears earlier unread counts");
     await t.click(".contact-student");
+    await layout(t, "contact");
     check(await t.textContent("#contactName")==="Message "+names.Finder[0] &&
       (await t.textContent("#contactContext")).includes("PUCIT"),"roommate inquiry identifies the student and university");
     await t.fill("#introMessage","Is a quiet roommate okay?");
@@ -611,7 +643,7 @@ async function main() {
       "private student chat works both ways and survives reload");
     await capture(s,"roommate-chat");
     await Promise.all([s,t].map(p=>open(p,"/Home/Roommates")));
-    await layout(s);
+    await layout(s, "roommates");
     const del = s.locator(".delete-button").first();
     const ad = await del.getAttribute("data-id");
     check(
@@ -619,6 +651,7 @@ async function main() {
       "student cannot delete someone else's post",
     );
     await del.click();
+    await layout(s, "delete-ad");
     await s.click("#cancelAction");
     check(await del.isVisible(), "cancel keeps roommate ad");
     await del.click();
@@ -627,6 +660,7 @@ async function main() {
     check(!(await t.getByText(preferences).count()), "live roommate add and delete");
     await open(t,peerPath);
     await t.waitForSelector(".chat-closed");
+    await layout(t, "archived");
     check(await t.isHidden("#composer"),"deleting roommate ad closes its private thread");
     await open(o, "/Home/ListerDashboard");
     await o.click(".listing-menu summary");
@@ -649,6 +683,7 @@ async function main() {
     check(await s.isHidden("#composer"), "removed listing preserves read-only conversation");
     check(!(await invoke(s, "closed")), "archived conversation rejects replies");
     await s.locator("#logoutForm button").click();
+    await layout(s, "logout");
     await s.click("#acceptAction");
     check(new URL(s.url()).pathname === "/", "sign out");
     await s.waitForFunction(() => window.Room?.online);
@@ -691,20 +726,38 @@ async function main() {
     check((await u.innerText("main")).includes("Maple Student House") && !/More hostels|Campus Lodge/.test(await u.innerText("main")),
       "pending preview shows only the fresh owner's own hostel");
     await capture(u,"owner-preview");
+    await layout(u, "preview");
+    const preview = await u.innerText("main");
+    check((preview.match(/Wapda Town/g) || []).length === 1 && !preview.includes("About this hostel") &&
+      !await u.locator(".open-photo").count(), "no repeated location, invented description or empty photo viewer");
     const freshId = Number(new URL(u.url()).pathname.split("/").at(-1));
     await admin.locator(".review-row:visible").filter({hasText:"Maple Student House"}).waitFor();
     await capture(admin,"hostel-review");
+    await layout(admin, "dashboard");
     await decide("Hostel","Approved");
     await guest.getByText("Maple Student House",{exact:true}).waitFor();
+    await u.locator(".rent-panel .riq-tag").filter({hasText:"Live"}).waitFor();
+    check(await u.isVisible(".rent-panel"), "owner preview receives approval without reload");
     await u.reload();
     check(!/More hostels|Campus Lodge/.test(await u.innerText("main")) &&
       !(await (await o.request.get(existingPath)).text()).includes("Maple Student House"),
       "approved owner previews also exclude all recommendations");
+    await Promise.all([open(s, "/"), open(guest, "/")]);
+    await Promise.all([layout(s, "home"), layout(guest, "guest-home")]);
+    await open(guest, existingPath);
+    await layout(guest, "guest-details");
+    await open(guest, "/Home/FinderHome");
     for (const visitor of [s, guest]) {
       const html = await (await visitor.request.get(existingPath)).text();
       check(html.includes("More hostels") && html.includes("Maple Student House"), "student and guest discovery retains approved recommendations");
     }
+    await open(s, existingPath);
+    await s.fill("#inqMsg", "Keep this question");
     check(await post(u,"DeleteHostel",{id:freshId})===200,"test owner withdraws their own listing");
+    await u.waitForSelector("#unavailableListing");
+    await s.getByText("Maple Student House", { exact:true }).waitFor({state:"detached"});
+    check(await s.inputValue("#inqMsg") === "Keep this question" && !(await u.locator(".rent-panel").count()),
+      "withdrawal updates recommendations without clearing the inquiry and closes the former owner preview");
     await admin.locator("#review-Hostel-"+freshId).waitFor({state:"detached"});
     await badge(o,"notification",3);
     check(await guest.isVisible(".riq-card"),"approve from full detail view publishes to students");
@@ -718,7 +771,13 @@ async function main() {
     await admin.waitForFunction(() => window.Room?.online);
     check(await admin.isVisible(".review-row[data-kind=Hostel]") &&
       !await admin.locator(".review-row[data-kind=Roommate]").count(),"hostel section opens live when no approvals are pending");
+    await open(o, existingPath);
     await decide("Hostel","Denied","No longer accepting residents");
+    await o.locator(".rent-panel .review-note").filter({hasText:"No longer accepting residents"}).waitFor();
+    await s.waitForSelector("#unavailableListing");
+    check(!(await s.locator("#inquiryForm, .btn-save").count()) && await o.isVisible(".rent-panel"),
+      "unpublishing hides stale student details and shows a private reason to the owner");
+    await layout(s, "unavailable");
     await guest.getByText("Campus Lodge",{exact:true}).waitFor({state:"detached"});
     await badge(o,"notification",4);
     check(!(await guest.getByText("Campus Lodge").count()), "admin can filter and unpublish live content with a new author alert");
@@ -732,8 +791,12 @@ async function main() {
     check(newHostel===200 && newAd===200 && (await admin.locator(".review-row:visible").count())===2,
       "mixed pending queue and admin unread count both reach two");
     await admin.click("#bell");
+    const dashboardStart = await admin.evaluate(() => performance.timeOrigin);
     await admin.locator('#noticeList .unread').filter({hasText:"Garden Campus Lodge"}).click();
+    await admin.waitForSelector('.review-row[data-kind="Hostel"]:target');
     await badge(admin,"notification",1);
+    check(await admin.evaluate(() => performance.timeOrigin) === dashboardStart,
+      "dashboard notification opens its card in place even with a status filter");
     check((await admin.locator('.review-row:visible').count())===2 &&
       (await admin.textContent("#noticeList .unread")).includes(names.Finder[1]),
       "reading one submission leaves the other unread and both pending");
@@ -754,7 +817,7 @@ async function main() {
           await shown.evaluateAll((els,[kind,status])=>els.every(e=>e.dataset.kind===kind && e.dataset.state===status),[kind,status]) &&
           await admin.evaluate(()=>performance.timeOrigin)===origin, section+" "+status+" filter changes results in place");
       }
-      await layout(admin);
+      await layout(admin, "admin-" + section);
     }
     await open(admin,"/Admin");
     await admin.click('.review-tabs [data-status="Denied"]');
@@ -769,6 +832,20 @@ async function main() {
       "authors can withdraw pending submissions");
     await admin.waitForSelector("#reviewEmpty");
     check((await admin.textContent('[data-status="Pending"] span'))==="0","withdrawals clear the live review queue");
+    await u.goto("/Home/Details/" + freshId);
+    await u.click("#logoutForm button");
+    check(await u.isVisible("#confirmAction"), "logout still asks for confirmation on a signed-in 404");
+    await u.click("#cancelAction");
+    await open(u, "/Identity/Account/Logout");
+    await layout(u, "sign-out");
+    if (secure) {
+      check(sockets.length > 0 && sockets.every(url => url.startsWith("wss://localhost:")),
+        "SignalR uses secure WebSockets for the entire HTTPS run");
+      const cookies = await admin.context().cookies();
+      check(cookies.some(c => c.name.startsWith("RoomKaroo.Identity") && c.secure && c.httpOnly),
+        "Identity issues a secure, HTTP-only cookie on HTTPS");
+    }
+    check(report(), "screen, dialog, control and footer layouts");
     check(!errors.length, "no page or server errors");
     console.log(count + " passed");
   } finally {
