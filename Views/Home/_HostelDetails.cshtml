@@ -1,0 +1,179 @@
+@model RoomIQ.Models.Hostel
+@{
+    var admin = User.IsInRole("Admin");
+    var fromHostels = admin && Context.Request.Query["section"] == "Hostel";
+    var reviewPage = fromHostels ? "Hostels" : "Index";
+    var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
+    var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var showAddress = !string.IsNullOrWhiteSpace(Model.Address) &&
+        !string.Equals(Model.Address.Trim(), $"{Model.Area}, Lahore", StringComparison.OrdinalIgnoreCase);
+}
+
+<div class="container" data-listing-version="@Model.ReviewVersion">
+    <div class="mb-3">
+        @if (admin)
+        {
+            <a asp-action="@reviewPage" asp-controller="Admin" class="text-secondary text-decoration-none small">← @(fromHostels ? "Hostel listings" : "Review dashboard")</a>
+        }
+        else
+        {
+            <a asp-action="@(User.IsInRole("Lister") ? "ListerDashboard" : "FinderHome")" class="text-secondary text-decoration-none small fw-medium">← @(User.IsInRole("Lister") ? "My listings" : "All hostels")</a>
+        }
+    </div>
+
+    <div class="row g-4">
+        <!-- Left Main Property Details -->
+        <div class="col-lg-8">
+            <div class="riq-card" style="height: auto;">
+                <div class="detail-photo card-photo">
+                    <partial name="_ListingMedia" model="Model" />
+                    @if (Model.HasPhotos)
+                    {
+                        <button type="button" class="open-photo" aria-haspopup="dialog" aria-controls="photoViewer">
+                            <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+                            View full photo
+                        </button>
+                    }
+                    @if (ViewBag.CanSave)
+                    {
+                        <partial name="_SaveHostel" model="Model" />
+                    }
+                </div>
+                @if (Model.PhotoCount > 1)
+                {
+                    <div class="gallery-thumbs" aria-label="Hostel photos">
+                        @for (int i = 0; i < Model.PhotoCount; i++)
+                        {
+                            <button type="button" aria-label="Show photo @(i+1) of @Model.PhotoCount" aria-pressed="@(i == 0 ? "true" : "false")">
+                                <img src="@Url.Action("Photo", new { id = Model.Id, position = i })" alt="" />
+                            </button>
+                        }
+                    </div>
+                }
+                <div class="p-4 detail-copy">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="riq-tag">@Model.Gender Hostel</span>
+                            <span class="riq-tag">@Model.Area, Lahore</span>
+                            <span class="riq-tag">@(Model.AvailableBeds == 0 ? "Full" : $"{Model.AvailableBeds} bed{(Model.AvailableBeds == 1 ? "" : "s")} available")</span>
+                        </div>
+                    </div>
+
+                    <h1 class="h2 fw-bold mb-1">@Model.Name</h1>
+                    @if (showAddress)
+                    {
+                        <p class="text-secondary small mb-0">@Model.Address</p>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Description))
+                    {
+                        <h2>About this hostel</h2>
+                        <p class="listing-description mb-0">@Model.Description</p>
+                    }
+                    @if (amenities.Length > 0)
+                    {
+                        <h2>Facilities</h2>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach (var fac in amenities)
+                            {
+                                <span class="riq-tag py-2 px-3">@fac</span>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sticky Contact & Quick Inquiry Card -->
+        <div class="col-lg-4">
+            <div class="riq-box rent-panel">
+                @if (admin || User.IsInRole("Lister"))
+                {
+                    <p class="riq-tag">@(Model.ReviewStatus == "Approved" ? "Live" : Model.ReviewStatus)</p>
+                }
+                <div class="pb-3 mb-3 border-bottom">
+                    <span class="text-secondary small d-block">Monthly rent</span>
+                    <span class="fw-bold" style="font-size: 1.7rem;">Rs. @Model.Price.ToString("N0")</span>
+                    <span class="text-secondary small"> / month</span>
+                </div>
+
+                <div class="small mb-3">
+                    <div class="d-flex gap-2 flex-wrap justify-content-between py-1">
+                        <span class="text-secondary">Managed by</span>
+                        <span class="fw-semibold">@Model.OwnerName</span>
+                    </div>
+                </div>
+                @if (User.IsInRole("Finder") && Model.OwnerId != null)
+                {
+                    <form id="inquiryForm" class="pt-3 border-top" asp-action="SendInquiryAjax" method="post"
+                          data-operation="inquired">
+                        <input type="hidden" name="hostelId" value="@Model.Id" />
+                        <label for="inqMsg" class="fw-bold mb-2">Ask the owner</label>
+                        <textarea id="inqMsg" name="message" maxlength="500" rows="3" required class="riq-input mb-2" placeholder="Ask about meals, visits or availability…"></textarea>
+                        <button class="btn-dark-riq w-100">Send inquiry</button>
+                        <p id="inqFeedback" class="small mt-2 mb-0" role="status"></p>
+                        <a id="openChat" class="small" hidden>Open conversation →</a>
+                    </form>
+                }
+                else if (User.Identity?.IsAuthenticated != true)
+                {
+                    <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Context.Request.Path" class="btn-dark-riq w-100">Sign in to inquire</a>
+                }
+                else if (admin)
+                {
+                    <div id="reviewListing" data-return="@Url.Action(reviewPage, "Admin", new { id = "" })">
+                        @if (!string.IsNullOrEmpty(Model.ReviewNote)) { <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p> }
+                        <partial name="_ReviewActions" model="ReviewItem.From(Model)" />
+                    </div>
+                }
+                else if (User.IsInRole("Lister"))
+                {
+                    @if (!string.IsNullOrEmpty(Model.ReviewNote))
+                    {
+                        <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p>
+                    }
+                    <a asp-action="EditHostel" asp-route-id="@Model.Id" class="btn-dark-riq w-100">Edit listing</a>
+                }
+                else
+                {
+                    <p class="small text-secondary">Owner unavailable for inquiries.</p>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div id="relatedHostels">
+        @if (related.Any())
+        {
+            <div class="mt-4 pt-4 border-top">
+                <h4 class="fw-bold mb-3">More hostels</h4>
+                <div class="row g-4">
+                    @foreach (var r in related)
+                    {
+                        <partial name="_HostelMiniCard" model="r" />
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+@if (Model.HasPhotos)
+{
+    <dialog id="photoViewer" aria-label="@Model.Name photos">
+        <div class="photo-controls">
+            <span role="status"></span>
+            @if (Model.PhotoCount > 1)
+            {
+                <button type="button" class="icon-action" aria-label="Previous photo" data-step="-1">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+                </button>
+                <button type="button" class="icon-action" aria-label="Next photo" data-step="1">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+                </button>
+            }
+            <button type="button" class="icon-action" aria-label="Close photo viewer" autofocus>
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+            </button>
+        </div>
+        <img alt="@Model.Name" />
+    </dialog>
+}

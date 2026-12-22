@@ -72,7 +72,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
         await LoadSavesAsync();
         if (!IsAdmin && !IsOwner)
             ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
-        return View(hostel);
+        return IsAjax ? PartialView("_HostelDetails", hostel) : View(hostel);
     }
 
     [AllowAnonymous, HttpGet]

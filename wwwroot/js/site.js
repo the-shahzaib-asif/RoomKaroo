@@ -76,9 +76,18 @@
         target.setAttribute("aria-busy", "true");
         try {
             const response = await fetch(url, { headers, signal: controller.signal });
+            if (controller.signal.aborted) return;
+            if (target === details && response.status === 404) {
+                details.replaceChildren();
+                document.getElementById("reviewDialog")?.close();
+                document.getElementById("unavailableListing").hidden = false;
+                document.title = "Listing unavailable · RoomKaroo";
+                return;
+            }
             if (!response.ok || response.redirected) throw new Error();
             const html = await response.text();
             if (controller.signal.aborted) return;
+            if (target === details) return updateDetails(html);
             Room.capture?.();
             target.innerHTML = html;
             target.dispatchEvent(new Event("panel:updated"));
@@ -187,37 +196,61 @@
         }
         loadPanel();
     });
-    document.getElementById("inqMsg")?.addEventListener("input", () => {
-        document.getElementById("inqFeedback").textContent = "";
-    });
-    const viewer = document.getElementById("photoViewer");
-    if (viewer) {
-        const cover = document.querySelector(".detail-photo .listing-media img");
-        const thumbs = [...document.querySelectorAll(".gallery-thumbs button")];
-        const full = viewer.querySelector("img");
-        let current = 0;
-        function selectPhoto(index) {
-            const count = thumbs.length || 1;
-            current = (index + count) % count;
-            if (thumbs.length) cover.src = thumbs[current].querySelector("img").src;
-            thumbs.forEach((thumb, i) => thumb.setAttribute("aria-pressed", String(i === current)));
-            if (viewer.open) {
-                full.src = cover.src;
-                viewer.querySelector("[role=status]").textContent = "Photo " + (current + 1) + " of " + count;
+
+    function setupDetails() {
+        document.getElementById("inqMsg")?.addEventListener("input", () => {
+            document.getElementById("inqFeedback").textContent = "";
+        });
+        const viewer = document.getElementById("photoViewer");
+        if (viewer) {
+            const cover = document.querySelector(".detail-photo .listing-media img");
+            if (!cover) return;
+            const thumbs = [...document.querySelectorAll(".gallery-thumbs button")];
+            const full = viewer.querySelector("img");
+            let current = 0;
+            function selectPhoto(index) {
+                const count = thumbs.length || 1;
+                current = (index + count) % count;
+                if (thumbs.length) cover.src = thumbs[current].querySelector("img").src;
+                thumbs.forEach((thumb, i) => thumb.setAttribute("aria-pressed", String(i === current)));
+                if (viewer.open) {
+                    full.src = cover.src;
+                    viewer.querySelector("[role=status]").textContent = "Photo " + (current + 1) + " of " + count;
+                }
             }
+            thumbs.forEach((button, i) => button.onclick = () => selectPhoto(i));
+            document.querySelector(".open-photo").onclick = () => {
+                viewer.showModal();
+                selectPhoto(current);
+            };
+            viewer.querySelector("button[autofocus]").onclick = () => viewer.close();
+            for (const button of viewer.querySelectorAll("[data-step]"))
+                button.onclick = () => selectPhoto(current + Number(button.dataset.step));
+            viewer.onkeydown = event => {
+                if (event.key === "ArrowLeft") selectPhoto(current - 1);
+                if (event.key === "ArrowRight") selectPhoto(current + 1);
+            };
         }
-        thumbs.forEach((button, i) => button.onclick = () => selectPhoto(i));
-        document.querySelector(".open-photo").onclick = () => {
-            viewer.showModal();
-            selectPhoto(current);
-        };
-        viewer.querySelector("button[autofocus]").onclick = () => viewer.close();
-        for (const button of viewer.querySelectorAll("[data-step]"))
-            button.onclick = () => selectPhoto(current + Number(button.dataset.step));
-        viewer.onkeydown = event => {
-            if (event.key === "ArrowLeft") selectPhoto(current - 1);
-            if (event.key === "ArrowRight") selectPhoto(current + 1);
-        };
+    }
+
+    const details = document.getElementById("hostelDetails");
+    if (details) setupDetails();
+
+    function updateDetails(html) {
+        const current = details.querySelector("[data-listing-version]");
+        const next = document.createElement("template");
+        next.innerHTML = html;
+        const listing = next.content.querySelector("[data-listing-version]");
+        if (!listing) throw new Error("Expected hostel details");
+        // An unrelated listing changed. Refresh recommendations without touching the draft or gallery.
+        if (current && current.dataset.listingVersion === listing.dataset.listingVersion) {
+            current.querySelector("#relatedHostels").replaceWith(listing.querySelector("#relatedHostels"));
+            return;
+        }
+        document.getElementById("unavailableListing").hidden = true;
+        details.replaceChildren(next.content);
+        document.title = details.querySelector("h1").textContent + " · RoomKaroo";
+        setupDetails();
     }
 
     let areaRequest;

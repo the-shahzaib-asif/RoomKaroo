@@ -136,6 +136,7 @@
             // Close the gap between rendering an inbox and establishing the connection.
             if (document.getElementById("inbox")) refresh("InquiriesChanged");
             if (document.getElementById("reviewList")) refresh("ReviewChanged");
+            if (document.getElementById("hostelDetails")) refresh("ListingsChanged");
         }
     }
     connection.onreconnecting(() => state(false));
