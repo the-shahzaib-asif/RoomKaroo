@@ -12,7 +12,7 @@ public sealed class ActivityRepository(SqlConnectionFactory connections)
         using var rows = await conn.QueryMultipleAsync("""
             SELECT COUNT(*) FROM ChatMessages WHERE RecipientId=@userId AND IsRead=0;
             SELECT COUNT(*) FROM Notifications WHERE UserId=@userId AND IsRead=0;
-            SELECT TOP 20 Id,Title,InquiryId,CreatedAt,IsRead,ReviewKind
+            SELECT TOP 20 Id,Title,InquiryId,CreatedAt,IsRead,ReviewKind,ReviewId
             FROM Notifications WHERE UserId=@userId ORDER BY Id DESC;
             """, new { userId });
         return new(await rows.ReadSingleAsync<int>(), await rows.ReadSingleAsync<int>(),

@@ -32,7 +32,7 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
         await updates.InquiriesAsync(recipient, UserId, inquiryId);
     }
 
-    [Authorize(Roles = "Finder,Lister")]
+    [Authorize(Roles = "Finder,Lister,Admin")]
     public Task<ActivitySummary> GetActivity() => activity.GetAsync(UserId);
 
     [Authorize(Roles = "Finder,Lister")]
@@ -42,7 +42,7 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
             await updates.ReadAsync(UserId, inquiryId, through);
     }
 
-    [Authorize(Roles = "Finder,Lister")]
+    [Authorize(Roles = "Finder,Lister,Admin")]
     public async Task ReadNotifications(int through)
     {
         await activity.MarkReadAsync(UserId, through);

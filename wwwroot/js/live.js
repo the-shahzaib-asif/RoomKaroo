@@ -15,6 +15,7 @@
 
     function badge(id, count, title) {
         const node = document.getElementById(id);
+        if (!node) return;
         node.hidden = !count;
         node.textContent = count > 99 ? "99+" : String(count);
         node.parentElement.setAttribute("aria-label", count ? title + ", " + count + " unread" : title);
@@ -25,11 +26,19 @@
         list.replaceChildren();
         if (!notices.length) list.textContent = "No notifications yet.";
         for (const item of notices) {
-            const href = item.inquiryId ? messages.href + "/" + item.inquiryId :
-                item.reviewKind === "Hostel" ? list.dataset.hostel :
-                item.reviewKind === "Roommate" ? list.dataset.roommate : null;
+            const link = list.dataset;
+            const href = item.inquiryId && messages ? messages.href + "/" + item.inquiryId :
+                link.review && item.reviewId ? link.review + "#review-" + item.reviewKind + "-" + item.reviewId :
+                item.reviewKind === "Hostel" ? link.hostel + (item.reviewId ? "#property-" + item.reviewId : "") :
+                item.reviewKind === "Roommate" ? link.roommate + (item.reviewId ? "#ad-" + item.reviewId : "") : null;
             const row = document.createElement(href ? "a" : "div");
-            if (href) row.href = href;
+            if (href) {
+                row.href = href;
+                row.onclick = () => {
+                    sheet.hidden = true;
+                    bell.setAttribute("aria-expanded", "false");
+                };
+            }
             row.className = item.isRead ? "notice-row" : "notice-row unread";
             const title = document.createElement("strong");
             title.textContent = item.title;
@@ -92,7 +101,7 @@
     for (const event of ["ListingsChanged", "RoommatesChanged", "InquiriesChanged", "ReviewChanged"]) {
         connection.on(event, () => {
             refresh(event);
-            if (event === "InquiriesChanged") sync();
+            if (event === "InquiriesChanged" || event === "ReviewChanged") sync();
         });
     }
     connection.on("ActivityChanged", sync);

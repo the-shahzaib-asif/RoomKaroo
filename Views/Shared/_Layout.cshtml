@@ -26,7 +26,7 @@
                 <partial name="_Navigation" model="page" />
             </nav>
             <div class="account-links">
-                @if (live && (owner || User.IsInRole("Finder")))
+                @if (live && (owner || User.IsInRole("Finder") || User.IsInRole("Admin")))
                 {
                     <partial name="_Activity" model="page" />
                 }

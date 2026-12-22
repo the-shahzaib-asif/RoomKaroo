@@ -21,8 +21,14 @@ public class RoommateRepository(SqlConnectionFactory connections) : IRoommateRep
     public async Task<bool> DeleteAsync(int id, string studentId)
     {
         using var conn = connections.Create();
-        return await conn.ExecuteAsync("UPDATE Roommates SET IsArchived=1 WHERE Id=@id AND StudentId=@studentId AND IsArchived=0",
-            new { id, studentId }) == 1;
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        var changed = await conn.ExecuteAsync("UPDATE Roommates SET IsArchived=1 WHERE Id=@id AND StudentId=@studentId AND IsArchived=0",
+            new { id, studentId }, tx);
+        if (changed != 1) return false;
+        await ReviewRepository.UpdateQueueAsync(tx, "Roommate", id);
+        await tx.CommitAsync();
+        return true;
     }
 
     public async Task<int> AddAsync(RoommatePost post)
@@ -32,6 +38,11 @@ public class RoommateRepository(SqlConnectionFactory connections) : IRoommateRep
                     VALUES (@StudentName, @University, @Area, @Gender, @Budget, @Preferences, @StudentId);
                     SELECT CAST(SCOPE_IDENTITY() as int);";
 
-        return await conn.ExecuteScalarAsync<int>(sql, post);
+        await conn.OpenAsync();
+        await using var tx = await conn.BeginTransactionAsync();
+        var id = await conn.ExecuteScalarAsync<int>(sql, post, tx);
+        await ReviewRepository.UpdateQueueAsync(tx, "Roommate", id, $"Roommate ad awaiting review · {post.StudentName}");
+        await tx.CommitAsync();
+        return id;
     }
 }

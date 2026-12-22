@@ -236,6 +236,25 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                 END;
                 IF COL_LENGTH('dbo.Notifications','ReviewKind') IS NULL
                     ALTER TABLE dbo.Notifications ADD ReviewKind varchar(10) NULL;
+                IF COL_LENGTH('dbo.Notifications','ReviewId') IS NULL
+                    ALTER TABLE dbo.Notifications ADD ReviewId int NULL;
+                """, transaction: tx);
+
+            // Also notify a newly provisioned administrator about requests already in the queue.
+            await conn.ExecuteAsync("""
+                INSERT INTO Notifications(UserId, Title, ReviewKind, ReviewId)
+                SELECT ur.UserId, p.Title, p.Kind, p.Id
+                FROM AspNetUserRoles ur JOIN AspNetRoles r ON r.Id=ur.RoleId
+                CROSS JOIN (
+                    SELECT Id, 'Hostel' AS Kind, N'Hostel awaiting review · ' + Name AS Title
+                    FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Pending'
+                    UNION ALL
+                    SELECT Id, 'Roommate', N'Roommate ad awaiting review · ' + StudentName
+                    FROM Roommates WHERE IsArchived=0 AND ReviewStatus='Pending'
+                ) p
+                WHERE r.NormalizedName='ADMIN' AND NOT EXISTS (
+                    SELECT 1 FROM Notifications n WHERE n.UserId=ur.UserId AND n.ReviewKind=p.Kind AND n.ReviewId=p.Id
+                );
                 """, transaction: tx);
             await tx.CommitAsync();
         }

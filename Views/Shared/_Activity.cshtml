@@ -1,11 +1,14 @@
 @model string
-<a id="messagesLink" class="icon-action" asp-area="" asp-controller="Home" asp-action="Messages" asp-route-id=""
-   aria-label="Messages" title="Messages" aria-current="@(Model == "Messages" ? "page" : null)">
-    <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
-        <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M7.5 9h9M7.5 13h6" />
-    </svg>
-    <span id="messageCount" class="red-count" hidden></span>
-</a>
+@if (!User.IsInRole("Admin"))
+{
+    <a id="messagesLink" class="icon-action" asp-area="" asp-controller="Home" asp-action="Messages" asp-route-id=""
+       aria-label="Messages" title="Messages" aria-current="@(Model == "Messages" ? "page" : null)">
+        <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
+            <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z M7.5 9h9M7.5 13h6" />
+        </svg>
+        <span id="messageCount" class="red-count" hidden></span>
+    </a>
+}
 <div class="activity" data-welcome="@(TempData["Registered"] is true ? "yes" : "no")">
     <button type="button" class="icon-action" id="bell" title="Notifications" aria-label="Notifications"
             aria-expanded="false" aria-controls="notifications">
@@ -19,6 +22,7 @@
             <h2>Notifications</h2>
             <button type="button" id="markAll" class="link-button" hidden>Mark all read</button>
         </div>
-        <div id="noticeList" data-hostel="@Url.Action("ListerDashboard","Home",new { id = "" })" data-roommate="@Url.Action("Roommates","Home",new { id = "" })" aria-live="polite">Loading notifications…</div>
+        <div id="noticeList" data-review="@(User.IsInRole("Admin") ? Url.Action("Index", "Admin", new { id = "" }) : null)"
+             data-hostel="@Url.Action("ListerDashboard","Home",new { id = "" })" data-roommate="@Url.Action("Roommates","Home",new { id = "" })" aria-live="polite">Loading notifications…</div>
     </section>
 </div>

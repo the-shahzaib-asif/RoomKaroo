@@ -115,6 +115,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         await using var tx = await conn.BeginTransactionAsync();
         var id = await conn.ExecuteScalarAsync<int>(sql, hostel, tx);
         await InsertPhotosAsync(conn, tx, id, photos);
+        await ReviewRepository.UpdateQueueAsync(tx, "Hostel", id, $"Hostel awaiting review · {hostel.Name}");
         await conn.ExecuteAsync("""
             INSERT INTO Notifications(UserId,Title,IsRead) VALUES (@OwnerId, N'Hostel submitted for review · ' + @Name,1)
             """, hostel, tx);
@@ -151,6 +152,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
             await conn.ExecuteAsync("DELETE FROM HostelPhotos WHERE HostelId=@Id", new { hostel.Id }, tx);
             await InsertPhotosAsync(conn, tx, hostel.Id, photos);
         }
+        await ReviewRepository.UpdateQueueAsync(tx, "Hostel", hostel.Id, $"Updated hostel awaiting review · {hostel.Name}");
         await tx.CommitAsync();
         return true;
     }
@@ -171,6 +173,7 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
             END
             ELSE SELECT 0;
             """, args, tx);
+        if (deleted == 1) await ReviewRepository.UpdateQueueAsync(tx, "Hostel", id);
         await tx.CommitAsync();
         return deleted == 1;
     }
