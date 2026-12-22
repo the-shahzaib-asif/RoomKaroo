@@ -19,6 +19,14 @@ public sealed class ActivityRepository(SqlConnectionFactory connections)
             (await rows.ReadAsync<Notice>()).AsList());
     }
 
+    public async Task MarkOneReadAsync(string userId, int id)
+    {
+        using var conn = connections.Create();
+        await conn.ExecuteAsync("""
+            UPDATE Notifications SET IsRead=1 WHERE UserId=@userId AND Id=@id AND IsRead=0
+            """, new { userId, id });
+    }
+
     public async Task MarkReadAsync(string userId, int through)
     {
         using var conn = connections.Create();

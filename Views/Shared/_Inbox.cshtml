@@ -41,8 +41,8 @@ else
         </a>
         <span class="person-icon" aria-hidden="true">@Initial(active)</span>
         <div class="preview-text">
-            <strong class="text-truncate" title="@active.PartnerName">@active.PartnerName</strong>
-            <span class="text-truncate" title="@active.HostelName">@(active.RoommateId.HasValue ? active.HostelName : (owner ? "Student" : "Owner") + " · " + active.HostelName)</span>
+            <strong title="@active.PartnerName">@active.PartnerName</strong>
+            <span title="@active.HostelName">@(active.RoommateId.HasValue ? active.HostelName : (owner ? "Student" : "Owner") + " · " + active.HostelName)</span>
         </div>
         @if (!active.IsClosed && active.RoommateId.HasValue)
         {

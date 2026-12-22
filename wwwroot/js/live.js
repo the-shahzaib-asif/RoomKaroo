@@ -21,7 +21,12 @@
         node.parentElement.setAttribute("aria-label", count ? title + ", " + count + " unread" : title);
     }
 
+    let renderedNotices;
     function render(notices) {
+        // Opening the bell triggers a sync. Keep unchanged links in place under the cursor.
+        const key = notices.map(item => item.id + ":" + item.isRead).join(",");
+        if (key === renderedNotices) return;
+        renderedNotices = key;
         const list = document.getElementById("noticeList");
         list.replaceChildren();
         if (!notices.length) list.textContent = "No notifications yet.";
@@ -34,9 +39,15 @@
             const row = document.createElement(href ? "a" : "div");
             if (href) {
                 row.href = href;
-                row.onclick = () => {
+                row.onclick = async event => {
+                    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     sheet.hidden = true;
                     bell.setAttribute("aria-expanded", "false");
+                    if (item.isRead || !Room.online) return;
+                    event.preventDefault();
+                    try { await Room.invoke("ReadNotification", item.id); }
+                    catch { Room.notify("Could not mark this notification as read.", true); }
+                    window.location.assign(href);
                 };
             }
             row.className = item.isRead ? "notice-row" : "notice-row unread";

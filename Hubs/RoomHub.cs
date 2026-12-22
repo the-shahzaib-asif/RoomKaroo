@@ -43,6 +43,13 @@ public sealed class RoomHub(IInquiryRepository chats, ActivityRepository activit
     }
 
     [Authorize(Roles = "Finder,Lister,Admin")]
+    public async Task ReadNotification(int id)
+    {
+        await activity.MarkOneReadAsync(UserId, id);
+        await updates.ActivityAsync(UserId);
+    }
+
+    [Authorize(Roles = "Finder,Lister,Admin")]
     public async Task ReadNotifications(int through)
     {
         await activity.MarkReadAsync(UserId, through);
