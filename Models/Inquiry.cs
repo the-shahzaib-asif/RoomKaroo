@@ -10,7 +10,7 @@ namespace RoomIQ.Models
         public string HostelName { get; set; } = string.Empty;
         public string StudentName { get; set; } = string.Empty;
         public string? StudentId { get; set; }
-        public string OwnerName { get; set; } = string.Empty;
+        public string PartnerName { get; set; } = string.Empty;
         public string Message { get; set; } = string.Empty;
         public int Unread { get; set; }
         public bool IsClosed { get; set; }

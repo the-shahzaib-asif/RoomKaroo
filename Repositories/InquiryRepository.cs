@@ -13,11 +13,11 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
         using var conn = connections.Create();
         return (await conn.QueryAsync<Inquiry>("""
             SELECT i.Id, i.HostelId, i.RoommateId,
-                CASE WHEN r.Id IS NOT NULL THEN N'Roommate · ' + r.Area
+                CASE WHEN r.Id IS NOT NULL THEN N'Roommate · ' + r.University + N' · ' + r.Area
                      WHEN @owner=0 AND h.ReviewStatus<>'Approved' THEN N'Listing unavailable'
                      ELSE h.Name END AS HostelName,
-                CASE WHEN r.StudentId=@userId THEN i.StudentName ELSE COALESCE(r.StudentName,h.OwnerName) END AS OwnerName,
-                i.StudentName,
+                CASE WHEN i.StudentId=@userId THEN COALESCE(r.StudentName,h.OwnerName)
+                     ELSE i.StudentName END AS PartnerName,
                 COALESCE(lastMessage.Body, i.Message) AS Message,
                 COALESCE(lastMessage.CreatedAt, i.CreatedAt) AS CreatedAt,
                 CAST(CASE WHEN lastMessage.SenderId=@userId THEN 1 ELSE 0 END AS bit) AS Mine,
@@ -76,6 +76,9 @@ public sealed class InquiryRepository(SqlConnectionFactory connections) : IInqui
                 INSERT INTO Notifications (UserId,Title,InquiryId,IsRead)
                 VALUES (@StudentId,N'Inquiry sent successfully',@thread,1),
                        (@ownerId,N'New inquiry from ' + @StudentName,@thread,0);
+            ELSE
+                INSERT INTO Notifications (UserId,Title,InquiryId,IsRead)
+                VALUES (@ownerId,N'Roommate inquiry from ' + @StudentName,@thread,0);
             SELECT @thread;
             """, new { inquiry.HostelId, inquiry.RoommateId, inquiry.StudentId, inquiry.StudentName, inquiry.Message, ownerId }, tx);
         await tx.CommitAsync();

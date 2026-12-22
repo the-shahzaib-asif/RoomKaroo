@@ -2,9 +2,8 @@
 @{
     bool owner = User.IsInRole("Lister");
     var active = Model.Active;
-    string Partner(Inquiry item) => owner ? item.StudentName : item.OwnerName;
-    string Initial(Inquiry item) => string.IsNullOrWhiteSpace(Partner(item)) ? "?" :
-        System.Globalization.StringInfo.GetNextTextElement(Partner(item).Trim()).ToUpperInvariant();
+    string Initial(Inquiry item) => string.IsNullOrWhiteSpace(item.PartnerName) ? "?" :
+        System.Globalization.StringInfo.GetNextTextElement(item.PartnerName.Trim()).ToUpperInvariant();
 }
 @if (active == null)
 {
@@ -25,8 +24,8 @@ else
                aria-current="@(item.Id == active.Id ? "true" : null)">
                 <span class="person-icon" aria-hidden="true">@Initial(item)</span>
                 <span class="preview-text">
-                    <strong class="text-truncate">@Partner(item)</strong>
-                    <span class="text-truncate">@item.HostelName</span>
+                    <strong class="text-truncate" title="@item.PartnerName">@item.PartnerName</strong>
+                    <span class="text-truncate" title="@item.HostelName">@item.HostelName</span>
                     <span class="text-truncate">@(item.Mine ? "You: " : "")@item.Message</span>
                 </span>
                 <span class="thread-meta">
@@ -42,8 +41,8 @@ else
         </a>
         <span class="person-icon" aria-hidden="true">@Initial(active)</span>
         <div class="preview-text">
-            <strong class="text-truncate">@Partner(active)</strong>
-            <span class="text-truncate">@(active.RoommateId.HasValue ? active.HostelName : (owner ? "Student" : "Owner") + " · " + active.HostelName)</span>
+            <strong class="text-truncate" title="@active.PartnerName">@active.PartnerName</strong>
+            <span class="text-truncate" title="@active.HostelName">@(active.RoommateId.HasValue ? active.HostelName : (owner ? "Student" : "Owner") + " · " + active.HostelName)</span>
         </div>
         @if (!active.IsClosed && active.RoommateId.HasValue)
         {
