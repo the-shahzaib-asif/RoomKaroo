@@ -100,12 +100,6 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
 
     public async Task<int> AddAsync(Hostel hostel, IReadOnlyList<byte[]> photos)
     {
-        if (string.IsNullOrWhiteSpace(hostel.Address))
-            hostel.Address = $"{hostel.Area}, Lahore";
-
-        if (string.IsNullOrWhiteSpace(hostel.Description))
-            hostel.Description = "Student hostel with essential facilities. Contact the owner for current availability.";
-
         using var conn = connections.Create();
         var sql = @"INSERT INTO Hostels (Name, Area, Gender, Price, Facilities, OwnerName, OwnerId, ImageUrl, Address, Description, AvailableBeds, OwnerEmail)
                     VALUES (@Name, @Area, @Gender, @Price, @Facilities, @OwnerName, @OwnerId, @ImageUrl, @Address, @Description, @AvailableBeds, @OwnerEmail);

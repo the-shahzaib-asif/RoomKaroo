@@ -145,7 +145,9 @@
                 case "inquired":
                     form.reset();
                     document.getElementById("inqFeedback").textContent = "Inquiry sent to the owner.";
-                    document.getElementById("openChat").href = result.url;
+                    const chat = document.getElementById("openChat");
+                    chat.href = result.url;
+                    chat.hidden = false;
                     break;
                 case "published":
                     if (form.id === "addHostelForm") {
@@ -188,14 +190,35 @@
     document.getElementById("inqMsg")?.addEventListener("input", () => {
         document.getElementById("inqFeedback").textContent = "";
     });
-    document.querySelector(".gallery-thumbs")?.addEventListener("click", event => {
-        const button = event.target.closest("button");
-        if (!button) return;
+    const viewer = document.getElementById("photoViewer");
+    if (viewer) {
         const cover = document.querySelector(".detail-photo .listing-media img");
-        if (!cover) return;
-        cover.src = button.querySelector("img").src;
-        for (const thumb of button.parentElement.children) thumb.setAttribute("aria-pressed", String(thumb === button));
-    });
+        const thumbs = [...document.querySelectorAll(".gallery-thumbs button")];
+        const full = viewer.querySelector("img");
+        let current = 0;
+        function selectPhoto(index) {
+            const count = thumbs.length || 1;
+            current = (index + count) % count;
+            if (thumbs.length) cover.src = thumbs[current].querySelector("img").src;
+            thumbs.forEach((thumb, i) => thumb.setAttribute("aria-pressed", String(i === current)));
+            if (viewer.open) {
+                full.src = cover.src;
+                viewer.querySelector("[role=status]").textContent = "Photo " + (current + 1) + " of " + count;
+            }
+        }
+        thumbs.forEach((button, i) => button.onclick = () => selectPhoto(i));
+        document.querySelector(".open-photo").onclick = () => {
+            viewer.showModal();
+            selectPhoto(current);
+        };
+        viewer.querySelector("button[autofocus]").onclick = () => viewer.close();
+        for (const button of viewer.querySelectorAll("[data-step]"))
+            button.onclick = () => selectPhoto(current + Number(button.dataset.step));
+        viewer.onkeydown = event => {
+            if (event.key === "ArrowLeft") selectPhoto(current - 1);
+            if (event.key === "ArrowRight") selectPhoto(current + 1);
+        };
+    }
 
     let areaRequest;
     async function refreshAreas() {
