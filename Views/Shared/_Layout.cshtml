@@ -56,9 +56,12 @@
             <button type="button" id="acceptAction" class="btn-dark-riq"></button>
         </div>
     </dialog>
-    @if (live)
+    @if (live || User.Identity?.IsAuthenticated == true)
     {
         <script src="~/js/site.js" asp-append-version="true"></script>
+    }
+    @if (live)
+    {
         <script src="~/lib/signalr/signalr.min.js" asp-append-version="true"></script>
         @if (page == "Messages")
         {

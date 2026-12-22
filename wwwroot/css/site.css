@@ -474,7 +474,8 @@ dialog p { color: var(--text-muted); font-size: .93rem; }
     #history { padding: .8rem; }
     #composer { padding: .7rem; gap: .45rem; }
     #composer button { width: 46px; padding: 0; }
-    .bubble { max-width: 90%; }
+    .bubble { max-width: 90%; padding: .52rem .8rem .4rem; }
+    .chat-date { margin-block: .15rem; }
     .inbox-grid:not(.thread-open) .inbox-link[aria-current] { background: var(--surface); box-shadow: none; }
     .inbox-grid:not(.thread-open):has(.inbox-side) { display: block; height: auto; }
     .inbox-side { max-height: max(20rem, calc(100dvh - 14.75rem)); }
