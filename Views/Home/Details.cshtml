@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = Model.Name;
     var admin = User.IsInRole("Admin");
+    var fromHostels = admin && Context.Request.Query["section"] == "Hostel";
+    var reviewPage = fromHostels ? "Hostels" : "Index";
     var related = ViewBag.RelatedHostels as List<RoomIQ.Models.Hostel> ?? new List<RoomIQ.Models.Hostel>();
     var amenities = Model.Facilities.Split(',', StringSplitOptions.RemoveEmptyEntries);
 }
@@ -10,7 +12,7 @@
     <div class="mb-3">
         @if (admin)
         {
-            <a asp-action="Index" asp-controller="Admin" class="text-secondary text-decoration-none small">← Review dashboard</a>
+            <a asp-action="@reviewPage" asp-controller="Admin" class="text-secondary text-decoration-none small">← @(fromHostels ? "Hostel listings" : "Review dashboard")</a>
         }
         else
         {
@@ -105,25 +107,18 @@
                 }
                 else if (admin)
                 {
-                    <div id="reviewListing" data-return="@Url.Action("Index", "Admin", new { id = "" })">
+                    <div id="reviewListing" data-return="@Url.Action(reviewPage, "Admin", new { id = "" })">
                         @if (!string.IsNullOrEmpty(Model.ReviewNote)) { <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p> }
                         <partial name="_ReviewActions" model="ReviewItem.From(Model)" />
                     </div>
                 }
                 else if (User.IsInRole("Lister"))
                 {
-                    @if (Model.OwnerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+                    @if (!string.IsNullOrEmpty(Model.ReviewNote))
                     {
-                        @if (!string.IsNullOrEmpty(Model.ReviewNote))
-                        {
-                            <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p>
-                        }
-                        <a asp-action="EditHostel" asp-route-id="@Model.Id" class="btn-dark-riq w-100">Edit listing</a>
+                        <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p>
                     }
-                    else
-                    {
-                        <a asp-action="ListerDashboard" class="btn-outline-riq w-100">My listings</a>
-                    }
+                    <a asp-action="EditHostel" asp-route-id="@Model.Id" class="btn-dark-riq w-100">Edit listing</a>
                 }
                 else
                 {

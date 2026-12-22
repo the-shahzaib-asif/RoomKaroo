@@ -16,14 +16,14 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
         return await conn.QueryAsync<string>("SELECT DISTINCT Area FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Approved' ORDER BY Area");
     }
 
-    public async Task<byte[]?> GetPhotoAsync(int id, int position, string? viewer, bool admin)
+    public async Task<byte[]?> GetPhotoAsync(int id, int position, string? ownerId, bool admin)
     {
         using var conn = connections.Create();
         return await conn.QuerySingleOrDefaultAsync<byte[]>("""
             SELECT p.Content FROM HostelPhotos p JOIN Hostels h ON h.Id=p.HostelId
             WHERE p.HostelId=@id AND p.Position=@position AND h.IsArchived=0
-                AND (h.ReviewStatus='Approved' OR h.OwnerId=@viewer OR @admin=1)
-            """, new { id, position, viewer, admin });
+                AND (@admin=1 OR h.OwnerId=@ownerId OR (@ownerId IS NULL AND h.ReviewStatus='Approved'))
+            """, new { id, position, ownerId, admin });
     }
 
     public async Task<IEnumerable<Hostel>> GetLatestAsync()
@@ -46,12 +46,12 @@ public class HostelRepository(SqlConnectionFactory connections) : IHostelReposit
             new { OwnerId = ownerId });
     }
 
-    public async Task<Hostel?> GetByIdAsync(int id, string? viewer, bool admin = false)
+    public async Task<Hostel?> GetByIdAsync(int id, string? ownerId, bool admin = false)
     {
         using var conn = connections.Create();
         return await conn.QueryFirstOrDefaultAsync<Hostel>(
             "SELECT " + Columns + " FROM Hostels WHERE IsArchived=0 AND Id = @id " +
-            "AND (ReviewStatus='Approved' OR OwnerId=@viewer OR @admin=1)", new { id, viewer, admin });
+            "AND (@admin=1 OR OwnerId=@ownerId OR (@ownerId IS NULL AND ReviewStatus='Approved'))", new { id, ownerId, admin });
     }
 
     public async Task<IEnumerable<Hostel>> GetRelatedAsync(string area, int excludeId)

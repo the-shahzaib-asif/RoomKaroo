@@ -58,7 +58,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> Photo(int id, int position)
     {
         if (!ModelState.IsValid || position is < 0 or > 5) return NotFound();
-        var content = await hostels.GetPhotoAsync(id, position, users.GetUserId(User), IsAdmin);
+        var content = await hostels.GetPhotoAsync(id, position, IsOwner ? UserId : null, IsAdmin);
         if (content == null) return NotFound();
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(content, "image/jpeg");
@@ -67,10 +67,11 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     [AllowAnonymous, HttpGet]
     public async Task<IActionResult> Details(int id)
     {
-        var hostel = await hostels.GetByIdAsync(id, users.GetUserId(User), IsAdmin);
+        var hostel = await hostels.GetByIdAsync(id, IsOwner ? UserId : null, IsAdmin);
         if (hostel == null) return NotFound();
         await LoadSavesAsync();
-        if (!IsAdmin) ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
+        if (!IsAdmin && !IsOwner)
+            ViewBag.RelatedHostels = (await hostels.GetRelatedAsync(hostel.Area, id)).ToList();
         return View(hostel);
     }
 
@@ -78,6 +79,7 @@ public class HomeController(IHostelRepository hostels, IRoommateRepository roomm
     public async Task<IActionResult> FilterHostelsAjax(string? search, string? area, string? gender,
         int? maxPrice, bool savedOnly = false)
     {
+        if (IsOwner) return Forbid();
         if (!ModelState.IsValid || maxPrice is < 1 || search?.Length > 150) return BadRequest();
         if (savedOnly && !User.IsInRole("Finder")) return Forbid();
         var ids = await LoadSavesAsync();
