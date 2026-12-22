@@ -47,6 +47,11 @@
         }
         search.value = "";
         status = card.dataset.state;
+        const url = new URL(location.href);
+        if (url.searchParams.has("status")) {
+            url.searchParams.set("status", status);
+            history.replaceState(null, "", url);
+        }
         render();
         card.scrollIntoView({ block: "nearest" });
     }

@@ -43,11 +43,15 @@
                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                     sheet.hidden = true;
                     bell.setAttribute("aria-expanded", "false");
-                    if (item.isRead || !Room.online) return;
                     event.preventDefault();
-                    try { await Room.invoke("ReadNotification", item.id); }
-                    catch { Room.notify("Could not mark this notification as read.", true); }
-                    window.location.assign(href);
+                    if (!item.isRead && Room.online) {
+                        try { await Room.invoke("ReadNotification", item.id); }
+                        catch { Room.notify("Could not mark this notification as read.", true); }
+                    }
+                    // Keep the dashboard mounted when a notice targets a different filter on this page.
+                    if (row.pathname === location.pathname && row.hash) {
+                        if (row.hash !== location.hash) location.hash = row.hash;
+                    } else window.location.assign(href);
                 };
             }
             row.className = item.isRead ? "notice-row" : "notice-row unread";
@@ -97,6 +101,9 @@
         bell.onclick = () => toggle(sheet.hidden);
         document.addEventListener("click", event => {
             if (!bell.parentElement.contains(event.target)) toggle(false);
+        });
+        bell.parentElement.addEventListener("focusout", event => {
+            if (event.relatedTarget && !bell.parentElement.contains(event.relatedTarget)) toggle(false);
         });
         document.addEventListener("keydown", event => {
             if (event.key === "Escape" && !sheet.hidden) { toggle(false); bell.focus(); }
