@@ -24,6 +24,23 @@
         search.focus();
     };
     panel.addEventListener("panel:updated", filter);
+    function showListing(hash) {
+        const card = document.getElementById(hash.slice(1));
+        if (!card || card.parentElement !== panel) {
+            Room.notify("This listing is no longer available.");
+            return;
+        }
+        search.value = "";
+        filter();
+        card.scrollIntoView({ block: "nearest" });
+    }
+    window.addEventListener("hashchange", () => {
+        if (location.hash.startsWith("#property-")) showListing(location.hash);
+    });
+    document.addEventListener("click", event => {
+        const link = event.target.closest("a.notice-row");
+        if (link?.hash && link.hash === location.hash) showListing(link.hash);
+    });
 
     function setView(mode) {
         panel.classList.toggle("list-view", mode === "list");
@@ -49,4 +66,5 @@
         }
     });
     filter();
+    if (location.hash.startsWith("#property-")) showListing(location.hash);
 })();

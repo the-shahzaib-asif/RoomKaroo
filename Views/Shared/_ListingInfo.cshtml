@@ -1,0 +1,21 @@
+@model Hostel
+<div class="listing-info">
+    <div class="listing-location">
+        <span>@Model.Area, Lahore</span>
+        <span class="riq-tag">@Model.Gender · @(Model.AvailableBeds == 0 ? "Full" : Model.AvailableBeds == 1 ? "1 bed" : $"{Model.AvailableBeds} beds")</span>
+    </div>
+    <h2 id="listing-@Model.Id"><a asp-controller="Home" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a></h2>
+    @if (User.IsInRole("Admin"))
+    {
+        <p class="listing-author">Owner · @Model.OwnerName</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Address) && Model.Address != $"{Model.Area}, Lahore")
+    {
+        <p class="card-copy">@Model.Address</p>
+    }
+    <p class="card-copy">@Model.Facilities</p>
+    @if (!string.IsNullOrEmpty(Model.ReviewNote))
+    {
+        <p class="review-note">Reason for denial — @Model.ReviewNote</p>
+    }
+</div>

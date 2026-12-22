@@ -1,33 +1,55 @@
 @model List<ReviewItem>
 @foreach (var item in Model)
 {
-    <article class="review-row riq-box" data-id="@item.Id" data-kind="@item.Kind" data-version="@item.Version"
-             data-state="@item.Status" hidden="@(item.Status != "Pending")">
-        <div class="review-image">
+    var state = item.Status == "Approved" ? "Live" : item.Status;
+    <article class="review-row riq-card" id="review-@item.Kind-@item.Id" data-id="@item.Id"
+             data-kind="@item.Kind" data-version="@item.Version" data-state="@item.Status"
+             data-search="@item.Title @item.Author @item.Area" hidden="@(item.Status != "Pending")">
+        @if (item.Hostel is { } hostel)
+        {
+            <a class="card-photo" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id" aria-label="View @item.Title">
+                <partial name="_ListingMedia" model="hostel" />
+                <span class="post-state" data-state="@item.Status">@state</span>
+            </a>
+            <partial name="_ListingInfo" model="hostel" />
+        }
+        else
+        {
+            var initial = string.IsNullOrWhiteSpace(item.Author) ? "?" :
+                System.Globalization.StringInfo.GetNextTextElement(item.Author.Trim()).ToUpperInvariant();
+            <div class="review-student">
+                <div class="ad-heading">
+                    <span>Roommate ad</span>
+                    <span class="post-state" data-state="@item.Status">@state</span>
+                </div>
+                <div class="roommate-head">
+                    <span class="person-icon" aria-hidden="true">@initial</span>
+                    <div>
+                        <h2>@item.Author</h2>
+                        <div class="small text-secondary">@item.Title</div>
+                    </div>
+                </div>
+                <div class="listing-location">
+                    <span>@item.Area, Lahore</span>
+                    <span class="riq-tag">@item.Gender</span>
+                </div>
+                <p class="listing-description">@item.Preferences</p>
+                @if (!string.IsNullOrEmpty(item.Note))
+                {
+                    <p class="review-note">Reason for denial — @item.Note</p>
+                }
+            </div>
+        }
+        <div class="review-price">
+            <div class="owner-rent"><strong>Rs. @item.Price.ToString("N0")</strong> <span>/mo</span></div>
             @if (item.Hostel != null)
             {
-                <partial name="_ListingMedia" model="item.Hostel" />
+                <a class="btn-outline-riq review-details" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id">View details</a>
             }
             else
             {
-                <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
-                    <circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 7m2 2q4 1 4 6"/>
-                </svg>
+                <button type="button" class="btn-outline-riq ad-details" aria-haspopup="dialog">View details</button>
             }
-        </div>
-        <div class="review-info">
-            <div class="small text-secondary">@(item.Hostel == null ? "Roommate ad" : "Hostel listing") · @item.Author</div>
-            <h2>@item.Title</h2>
-            <div class="small">@item.Area · @item.Gender · Rs. @item.Price.ToString("N0") / month</div>
-            @if (item.Hostel != null)
-            {
-                <a class="review-details" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id">View listing and photos →</a>
-            }
-            else
-            {
-                <p class="listing-description small mb-0 mt-2">@item.Preferences</p>
-            }
-            @if (!string.IsNullOrEmpty(item.Note)) { <p class="small mt-2 mb-0">Reason for denial — @item.Note</p> }
         </div>
         <partial name="_ReviewActions" model="item" />
     </article>

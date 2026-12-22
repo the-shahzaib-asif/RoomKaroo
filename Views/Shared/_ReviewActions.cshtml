@@ -1,5 +1,5 @@
 @model ReviewItem
-<div class="review-actions" data-id="@Model.Id" data-kind="@Model.Kind" data-version="@Model.Version" data-title="@Model.Title">
+<div class="review-actions" data-id="@Model.Id" data-kind="@Model.Kind" data-version="@Model.Version" data-title="@(Model.Hostel == null ? $"{Model.Author} · {Model.Title}" : Model.Title)">
     @if (Model.Status != "Denied")
     {
         <button type="button" class="btn-outline-riq" data-decision="Denied">@(Model.Status == "Approved" ? "Unpublish" : "Deny")</button>

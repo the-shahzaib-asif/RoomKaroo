@@ -112,7 +112,18 @@
                 }
                 else if (User.IsInRole("Lister"))
                 {
-                    <a asp-action="ListerDashboard" class="btn-outline-riq w-100 text-center">My listings</a>
+                    @if (Model.OwnerId == User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value)
+                    {
+                        @if (!string.IsNullOrEmpty(Model.ReviewNote))
+                        {
+                            <p class="review-note mb-3">Reason for denial — @Model.ReviewNote</p>
+                        }
+                        <a asp-action="EditHostel" asp-route-id="@Model.Id" class="btn-dark-riq w-100">Edit listing</a>
+                    }
+                    else
+                    {
+                        <a asp-action="ListerDashboard" class="btn-outline-riq w-100">My listings</a>
+                    }
                 }
                 else
                 {

@@ -219,17 +219,27 @@ textarea.riq-input { display: block; resize: vertical; }
     padding: 0 1.15rem 1rem;
 }
 .owner-cover { grid-area: photo; overflow: hidden; margin-inline: -1.15rem; border-radius: 1.05rem 1.05rem 0 0; }
-.owner-cover .listing-media { aspect-ratio: 1.65; }
 .listing-info { grid-area: info; align-self: start; min-width: 0; }
-.listing-info h2 { font-weight: 670; font-size: 1.15rem; line-height: 1.38; margin-bottom: .33rem; }
+.listing-info h2, .roommate-head h2 { font-weight: 680; font-size: 1.15rem; line-height: 1.38; margin: 0; }
 .listing-info a { text-decoration: none; }
 .listing-info a:hover { text-decoration: underline; }
-.listing-location { gap: .35rem; color: var(--text-muted); font-size: .9rem; }
-.listing-location .line-icon, .edit-listing .line-icon, .listing-options .line-icon { flex: none; width: 1.05rem; height: 1.05rem; }
+.listing-location { justify-content: space-between; gap: .4rem; flex-wrap: wrap; color: var(--text-muted); font-size: .89rem; margin-bottom: .45rem; }
+.listing-info :is(.card-copy,.listing-author) { margin: .35rem 0 0; color: var(--text-muted); font-size: .875rem; }
+.listing-info .listing-author { color: #404043; font-weight: 500; }
+.listing-options .line-icon { flex: none; width: 1.05rem; height: 1.05rem; }
 .owner-rent { grid-area: rent; font-variant-numeric: tabular-nums; }
-.owner-rent strong { font-size: 1.08rem; letter-spacing: -.02em; }
+.owner-rent strong { font-size: 1.04rem; letter-spacing: -.02em; }
 .owner-rent span { color: var(--text-muted); font-size: .86rem; white-space: nowrap; }
-.edit-listing { grid-area: edit; gap: .45rem; min-height: 38px; padding: .5rem .85rem; }
+.owner-actions { grid-area: edit; display: flex; gap: .45rem; }
+.owner-actions a, .review-row :is(button,.review-details) { min-height: 38px; padding: .5rem .8rem; font-size: .86rem; }
+.listing-row, .review-row { scroll-margin-top: 8rem; }
+.listing-row:target, .review-row:target { border-color: #888; }
+#ownerPanel:not(.list-view) .listing-row { container-type: inline-size; }
+#ownerPanel:not(.list-view) .listing-info { padding-bottom: 1rem; border-bottom: 1px solid var(--border); align-self: stretch; }
+@container (max-width: 306px) {
+    .owner-actions { flex-wrap: wrap; max-width: 7rem; }
+    .owner-actions a { width: 100%; }
+}
 .listing-menu { position: absolute; top: .8rem; right: .8rem; }
 .listing-menu summary { width: 36px; border-radius: 50%; box-shadow: 0 2px 8px #0002; }
 .listing-menu summary::-webkit-details-marker { display: none; }
@@ -246,6 +256,8 @@ textarea.riq-input { display: block; resize: vertical; }
     grid-template-rows: auto; gap: 1.3rem; padding: .85rem 1rem;
 }
 .list-view .listing-info { align-self: center; }
+.list-view .listing-location { justify-content: start; }
+.list-view .card-copy { display: none; }
 .list-view .listing-menu { position: relative; inset: auto; grid-area: more; }
 .list-view .listing-menu summary { box-shadow: none; }
 .list-view .owner-cover { margin: 0; border-radius: .7rem; }
@@ -270,6 +282,7 @@ textarea.riq-input { display: block; resize: vertical; }
     .list-view .listing-media { aspect-ratio: 1; }
     .list-view .listing-info h2 { font-size: 1rem; }
     .list-view .listing-location { font-size: .81rem; }
+    .list-view .owner-actions a { padding-inline: .55rem; }
 }
 @media (max-width:359px) {
     .owner-search { padding-inline: .5rem; gap: .3rem; }
@@ -485,26 +498,38 @@ dialog p { color: var(--text-muted); font-size: .93rem; }
 .post-state::before { content: ""; width: .5rem; height: .5rem; border: 1.5px solid currentColor; border-radius: 50%; }
 .post-state[data-state=Approved]::before { background: currentColor; }
 .post-state[data-state=Denied]::before { border-radius: 0; height: 2px; border: 0; background: currentColor; }
-.listing-row > .post-state { position: absolute; top: .9rem; left: .9rem; box-shadow: 0 1px 6px #0002; pointer-events: none; }
+.listing-row > .post-state, .card-photo .post-state { position: absolute; top: .9rem; left: .9rem; box-shadow: 0 1px 6px #0002; pointer-events: none; }
 .list-view .listing-row > .post-state { top: .5rem; left: .55rem; padding: .2rem .45rem; font-size: .7rem; }
 .review-note { margin: .55rem 0 0; font-size: .86rem; color: #48484a; }
-.review-page { max-width: 1100px; }
-#reviewFilter { width: auto; min-width: 11rem; }
-.review-tabs { display: flex; gap: 1.75rem; border-bottom: 1px solid var(--border); margin-bottom: 1.25rem; }
+.review-page .owner-heading { margin-bottom: .8rem; }
+.review-tools .owner-search input { width: 15rem; }
+#reviewFilter { width: auto; min-width: 11rem; height: 44px; }
+.review-tabs { display: flex; gap: 1.75rem; border-bottom: 1px solid var(--border); margin-bottom: 1.4rem; }
 .review-tabs button { display: flex; align-items: center; gap: .45rem; padding: .85rem 0; background: transparent; color: var(--text-muted); border: 0; border-bottom: 2px solid transparent; font-weight: 600; font-size: .93rem; }
 .review-tabs button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
 .review-tabs span { padding: .08rem .45rem; border-radius: 1rem; background: var(--tint); font-size: .8rem; }
 .review-tabs [aria-pressed=true] span { color: white; background: var(--accent); }
-#reviewList { display: grid; gap: .9rem; }
-.review-row { display: grid; grid-template-columns: 9.5rem minmax(0,1fr) auto; gap: 1.25rem; align-items: center; padding: 1.15rem; }
-.review-image { display: grid; place-items: center; border-radius: .75rem; aspect-ratio: 1.4; background: var(--bg-subtle); overflow: hidden; }
-.review-image .listing-media { aspect-ratio: 1.4; }
-.review-image svg { width: 2.2rem; height: 2.2rem; stroke-width: 1.4; }
-.review-info h2 { font-size: 1.14rem; font-weight: 700; margin: .3rem 0; }
-.review-details { font-size: .87rem; font-weight: 600; display: inline-block; margin-top: .38rem; text-decoration: none; }
-.review-details:hover { text-decoration: underline; }
-#reviewListing .review-actions button { flex: 1; }
-.review-actions { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: end; }
+#reviewList { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--gutter); }
+.review-row .card-photo { display: block; text-decoration: none; color: inherit; }
+.review-row .listing-info, .review-student { width: 100%; padding: 1rem 1.15rem; }
+.review-price, .ad-heading, #adDetails form { display: flex; align-items: center; justify-content: space-between; gap: .65rem; flex-wrap: wrap; }
+.review-price { margin: auto 1.15rem 0; padding-block: .9rem; border-top: 1px solid var(--border); }
+.review-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.review-actions button { flex: 1; }
+.review-row .review-actions { padding: 0 1.15rem 1rem; }
+.review-student .ad-heading { margin-bottom: 1.15rem; font-size: .88rem; font-weight: 600; }
+.review-student .post-state { background: var(--bg-subtle); }
+.review-student .listing-location { margin: 1rem 0 .75rem; }
+.review-student .listing-description { font-size: .94rem; color: #424245; margin: 0; }
+.review-row .listing-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+#adDetails { width: min(30rem, 92vw); }
+#adDetails h2 { margin: 0; }
+#adContent .review-student { padding: 1rem 0; }
+#adContent .ad-heading { display: none; }
+#adContent .owner-rent { border-top: 1px solid var(--border); padding: 1rem 0; }
+@media (max-width:1199px) {
+    #reviewList { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 .roommate-head { display: flex; align-items: center; gap: .75rem; }
 .roommate-head .person-icon { background: var(--bg-subtle); }
 .roommate-head .post-state { background: var(--bg-subtle); margin-left: auto; }
@@ -515,10 +540,11 @@ dialog p { color: var(--text-muted); font-size: .93rem; }
 @media(max-width:767px) {
     .review-tabs { justify-content: space-between; gap: .4rem; }
     .review-tabs button { font-size: .82rem; gap: .25rem; }
-    .review-row { grid-template-columns: 4.35rem minmax(0,1fr); gap: .8rem; align-items: start; padding: .9rem; }
-    .review-image, .review-image .listing-media { aspect-ratio: 1; }
-    .review-actions { grid-column: 1/-1; }
-    .review-actions button { flex: 1; }
+    #reviewList { grid-template-columns: minmax(0,1fr); }
+    .review-tools { flex-wrap: wrap; }
+    .review-tools .owner-search { flex-basis: 15rem; }
+    .review-tools .owner-search input { width: 100%; }
+    #reviewFilter { flex-grow: 1; }
     .list-view .listing-row > .post-state { font-size: .67rem; left: .6rem; top: .35rem; padding: .1rem .4rem; }
     .list-view .post-state::before { display: none; }
     .roommate-head { flex-wrap: wrap; }

@@ -13,28 +13,17 @@
 }
 @foreach (var h in Model)
 {
-    <article class="listing-row" aria-labelledby="listing-@h.Id" data-search="@h.Name @h.Area">
+    <article class="listing-row" id="property-@h.Id" aria-labelledby="listing-@h.Id" data-search="@h.Name @h.Area">
         <a asp-action="Details" asp-route-id="@h.Id" class="owner-cover" aria-label="View @h.Name" tabindex="-1">
             <partial name="_ListingMedia" model="h" />
         </a>
         <span class="post-state" data-state="@h.ReviewStatus">@(h.ReviewStatus == "Approved" ? "Live" : h.ReviewStatus)</span>
-        <div class="listing-info">
-            <h2 id="listing-@h.Id"><a asp-action="Details" asp-route-id="@h.Id">@h.Name</a></h2>
-            <div class="listing-location">
-                <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
-                    <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
-                </svg>
-                <span>@h.Area, Lahore</span>
-            </div>
-            @if (!string.IsNullOrEmpty(h.ReviewNote)) { <p class="review-note">Reason for denial — @h.ReviewNote</p> }
+        <partial name="_ListingInfo" model="h" />
+        <div class="owner-rent"><strong>Rs. @h.Price.ToString("N0")</strong> <span>/mo</span></div>
+        <div class="owner-actions">
+            <a class="edit-listing btn-outline-riq" asp-action="EditHostel" asp-route-id="@h.Id" aria-label="Edit @h.Name">Edit</a>
+            <a class="btn-dark-riq" asp-action="Details" asp-route-id="@h.Id">View details</a>
         </div>
-        <div class="owner-rent"><strong>Rs. @h.Price.ToString("N0")</strong> <span>/ month</span></div>
-        <a class="edit-listing btn-outline-riq" asp-action="EditHostel" asp-route-id="@h.Id" aria-label="Edit @h.Name">
-            <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="m16 4 1-1a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5L16 4Zm-2 2 4 4" />
-            </svg>
-            Edit
-        </a>
         <details class="listing-menu" name="listing-actions">
             <summary aria-label="More actions for @h.Name" title="More actions">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -42,12 +31,6 @@
                 </svg>
             </summary>
             <div class="listing-options">
-                <a asp-action="Details" asp-route-id="@h.Id">
-                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3" />
-                    </svg>
-                    View listing
-                </a>
                 <form method="post" asp-action="DeleteHostelAjax" data-operation="removed"
                       data-confirm="Remove @h.Name?" data-accept="Remove listing"
                       data-description="Students will no longer see this hostel in search or saved listings. Existing messages will stay available to read.">
