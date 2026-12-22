@@ -11,11 +11,23 @@ namespace RoomIQ.Controllers;
 public sealed class AdminController(ReviewRepository reviews, RoomUpdates updates) : Controller
 {
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public Task<IActionResult> Index(string? status) => QueueAsync(null, status);
+
+    [HttpGet]
+    public Task<IActionResult> Hostels(string? status) => QueueAsync("Hostel", status);
+
+    [HttpGet]
+    public Task<IActionResult> Roommates(string? status) => QueueAsync("Roommate", status);
+
+    private async Task<IActionResult> QueueAsync(string? kind, string? status)
     {
-        var items = await reviews.GetAsync();
+        var items = await reviews.GetAsync(kind);
+        ViewData["Kind"] = kind;
+        var selected = status is "Approved" or "Denied" or "Pending" || (kind == "Roommate" && status == "Unlinked");
+        ViewData["Status"] = selected ? status : kind == null ? "Pending" :
+            new[] { "Pending", "Approved", "Denied", "Unlinked" }.FirstOrDefault(s => items.Any(i => i.Status == s)) ?? "Pending";
         return Request.Headers.XRequestedWith == "XMLHttpRequest"
-            ? PartialView("_ReviewList", items) : View(items);
+            ? PartialView("_ReviewList", items) : View("Index", items);
     }
 
     [HttpPost]

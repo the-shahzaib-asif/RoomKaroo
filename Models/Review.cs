@@ -7,7 +7,7 @@ public sealed record ReviewItem(string Kind, int Id, string Title, string Author
         h.Gender, h.ReviewStatus, h.ReviewVersion, h.ReviewNote, h, null);
 
     public static ReviewItem From(RoommatePost p) => new("Roommate", p.Id, p.University, p.StudentName, p.Area,
-        p.Budget, p.Gender, p.ReviewStatus, p.ReviewVersion, p.ReviewNote, null, p.Preferences);
+        p.Budget, p.Gender, p.StudentId == null ? "Unlinked" : p.ReviewStatus, p.ReviewVersion, p.ReviewNote, null, p.Preferences);
 }
 
 public sealed record ReviewDecision(string Kind, int Id, int Version, string Status, string? Note);

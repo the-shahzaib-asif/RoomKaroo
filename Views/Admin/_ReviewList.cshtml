@@ -1,56 +1,64 @@
 @model List<ReviewItem>
-@foreach (var item in Model)
-{
-    var state = item.Status == "Approved" ? "Live" : item.Status;
-    <article class="review-row riq-card" id="review-@item.Kind-@item.Id" data-id="@item.Id"
-             data-kind="@item.Kind" data-version="@item.Version" data-state="@item.Status"
-             data-search="@item.Title @item.Author @item.Area" hidden="@(item.Status != "Pending")">
-        @if (item.Hostel is { } hostel)
+@{
+    var dashboard = ViewData["Kind"] == null;
+    var status = ViewData["Status"] as string;
+    var count = Model.Count(i => i.Status == status);
+    var live = Model.Where(i => i.Status == "Approved").Take(4).ToList();
+}
+<div class="review-feed @(dashboard ? "overview" : "")" data-status="@status">
+    <section class="review-primary" aria-labelledby="queueTitle">
+        <h2 class="review-heading" id="queueTitle">@(status switch {
+            "Approved" => "Live listings", "Denied" => "Denied submissions", "Unlinked" => "Unlinked roommate ads", _ => "Recent requests"
+        })</h2>
+        @if (ViewData["Kind"] as string == "Roommate")
         {
-            <a class="card-photo" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id" aria-label="View @item.Title">
-                <partial name="_ListingMedia" model="hostel" />
-                <span class="post-state" data-state="@item.Status">@state</span>
-            </a>
-            <partial name="_ListingInfo" model="hostel" />
+            <p class="unlinked-help small text-secondary">These older ads have no linked student account. They are hidden from students. The author can sign in and post a new ad to receive messages.</p>
         }
-        else
-        {
-            var initial = string.IsNullOrWhiteSpace(item.Author) ? "?" :
-                System.Globalization.StringInfo.GetNextTextElement(item.Author.Trim()).ToUpperInvariant();
-            <div class="review-student">
-                <div class="ad-heading">
-                    <span>Roommate ad</span>
-                    <span class="post-state" data-state="@item.Status">@state</span>
-                </div>
-                <div class="roommate-head">
-                    <span class="person-icon" aria-hidden="true">@initial</span>
-                    <div>
-                        <h2>@item.Author</h2>
-                        <div class="small text-secondary">@item.Title</div>
-                    </div>
-                </div>
-                <div class="listing-location">
-                    <span>@item.Area, Lahore</span>
-                    <span class="riq-tag">@item.Gender</span>
-                </div>
-                <p class="listing-description">@item.Preferences</p>
-                @if (!string.IsNullOrEmpty(item.Note))
-                {
-                    <p class="review-note">Reason for denial — @item.Note</p>
-                }
-            </div>
-        }
-        <div class="review-price">
-            <div class="owner-rent"><strong>Rs. @item.Price.ToString("N0")</strong> <span>/mo</span></div>
-            @if (item.Hostel != null)
+        <div class="review-cards" data-count="@count">
+            @foreach (var item in Model)
             {
-                <a class="btn-outline-riq review-details" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id">View details</a>
-            }
-            else
-            {
-                <button type="button" class="btn-outline-riq ad-details" aria-haspopup="dialog">View details</button>
+                <partial name="_ReviewCard" model="item" />
             }
         </div>
-        <partial name="_ReviewActions" model="item" />
-    </article>
-}
+        <div id="reviewEmpty" class="riq-box owner-empty" role="status" hidden="@(count > 0)">
+            <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6"/></svg>
+            <h2>@(status switch {
+                "Approved" => "No live posts", "Denied" => "No denied submissions", _ => "No submissions awaiting approval"
+            })</h2>
+            <button type="button" class="btn-outline-riq" id="clearReview" hidden>Clear search</button>
+        </div>
+    </section>
+    @if (dashboard)
+    {
+        <aside class="live-preview" aria-label="Live listings">
+            <div class="preview-heading">
+                <h2 class="review-heading">Live listings</h2>
+                <a asp-controller="Admin" asp-action="Index" asp-route-status="Approved" id="showLive">View all →</a>
+            </div>
+            <div class="preview-list riq-box">
+                @if (live.Count == 0) { <p class="small text-secondary mb-0">No live listings yet.</p> }
+                @foreach (var item in live)
+                {
+                    var href = item.Hostel != null ? Url.Action("Details", "Home", new { id = item.Id })
+                        : $"#review-Roommate-{item.Id}";
+                    <a href="@href" class="preview-entry">
+                        @if (item.Hostel != null)
+                        {
+                            <partial name="_ListingMedia" model="item.Hostel" />
+                        }
+                        else
+                        {
+                            <span class="person-icon" aria-hidden="true">@(string.IsNullOrWhiteSpace(item.Author) ? "?" :
+                                System.Globalization.StringInfo.GetNextTextElement(item.Author.Trim()).ToUpperInvariant())</span>
+                        }
+                        <span class="preview-text">
+                            <strong>@(item.Hostel != null ? item.Title : item.Author)</strong>
+                            <span>@(item.Hostel != null ? "Hostel" : "Roommate ad") · @item.Area</span>
+                        </span>
+                        <svg class="line-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
+                    </a>
+                }
+            </div>
+        </aside>
+    }
+</div>

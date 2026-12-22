@@ -250,7 +250,7 @@ IF COL_LENGTH('dbo.Roommates', 'StudentId') IS NULL
                     FROM Hostels WHERE IsArchived=0 AND ReviewStatus='Pending'
                     UNION ALL
                     SELECT Id, 'Roommate', N'Roommate ad awaiting review · ' + StudentName
-                    FROM Roommates WHERE IsArchived=0 AND ReviewStatus='Pending'
+                    FROM Roommates WHERE IsArchived=0 AND StudentId IS NOT NULL AND ReviewStatus='Pending'
                 ) p
                 WHERE r.NormalizedName='ADMIN' AND NOT EXISTS (
                     SELECT 1 FROM Notifications n WHERE n.UserId=ur.UserId AND n.ReviewKind=p.Kind AND n.ReviewId=p.Id

@@ -6,17 +6,27 @@ namespace RoomIQ.Repositories;
 
 public sealed class ReviewRepository(SqlConnectionFactory connections)
 {
-    public async Task<List<ReviewItem>> GetAsync()
+    public async Task<List<ReviewItem>> GetAsync(string? kind)
     {
         using var db = connections.Create();
         using var rows = await db.QueryMultipleAsync($"""
-            SELECT {HostelRepository.Columns} FROM Hostels WHERE IsArchived=0 ORDER BY Id DESC;
-            SELECT Id,StudentName,University,Area,Gender,Budget,Preferences,ReviewStatus,ReviewVersion,ReviewNote
-            FROM Roommates WHERE IsArchived=0 ORDER BY Id DESC;
-            """);
+            SELECT {HostelRepository.Columns} FROM Hostels WHERE IsArchived=0 AND (@kind IS NULL OR @kind='Hostel');
+            SELECT Id,StudentId,StudentName,University,Area,Gender,Budget,Preferences,ReviewStatus,ReviewVersion,ReviewNote
+            FROM Roommates WHERE IsArchived=0 AND (@kind='Roommate' OR (@kind IS NULL AND StudentId IS NOT NULL));
+            SELECT n.ReviewKind, n.ReviewId, MAX(n.Id) AS Sequence
+            FROM Notifications n JOIN AspNetUserRoles ur ON ur.UserId=n.UserId
+            JOIN AspNetRoles r ON ur.RoleId=r.Id
+            WHERE r.NormalizedName='ADMIN' AND n.ReviewId IS NOT NULL AND (@kind IS NULL OR n.ReviewKind=@kind)
+            GROUP BY n.ReviewKind, n.ReviewId;
+            """, new { kind });
         var listings = await rows.ReadAsync<Hostel>();
         var ads = await rows.ReadAsync<RoommatePost>();
-        return listings.Select(ReviewItem.From).Concat(ads.Select(ReviewItem.From)).ToList();
+        // Both submission types share the admin notification sequence, including resubmissions.
+        var sequence = (await rows.ReadAsync<(string Kind, int Id, int Sequence)>())
+            .ToDictionary(row => (row.Kind, row.Id), row => row.Sequence);
+        return listings.Select(ReviewItem.From).Concat(ads.Select(ReviewItem.From))
+            .OrderByDescending(item => sequence.GetValueOrDefault((item.Kind, item.Id)))
+            .ThenByDescending(item => item.Id).ToList();
     }
 
     // Run with the post write so a failed save cannot leave a spurious admin alert.
@@ -53,7 +63,7 @@ public sealed class ReviewRepository(SqlConnectionFactory connections)
             """ : """
             UPDATE Roommates SET ReviewStatus=@Status, ReviewVersion=ReviewVersion+1, ReviewNote=@Note
             OUTPUT INSERTED.StudentId AS AuthorId, INSERTED.University AS Title
-            WHERE Id=@Id AND IsArchived=0 AND ReviewVersion=@Version AND ReviewStatus<>@Status
+            WHERE Id=@Id AND StudentId IS NOT NULL AND IsArchived=0 AND ReviewVersion=@Version AND ReviewStatus<>@Status
             """, decision, tx);
         if (subject == null) return (false, null);
         await UpdateQueueAsync(tx, decision.Kind, decision.Id);

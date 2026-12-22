@@ -1,36 +1,41 @@
 @model List<ReviewItem>
 @{
-    ViewData["Title"] = "Review dashboard";
+    var kind = ViewData["Kind"] as string;
+    var status = ViewData["Status"] as string;
+    var title = kind switch { "Hostel" => "Hostel listings", "Roommate" => "Roommate ads", _ => "Review dashboard" };
+    ViewData["Title"] = title;
+    var states = new List<(string, string, string)> {
+        ("Pending", "Pending", "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"),
+        ("Approved", "Live", "m8 12 3 3 5-6M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"),
+        ("Denied", "Denied", "m9 9 6 6m-6 0 6-6M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0")
+    };
+    if (kind == "Roommate" && Model.Any(i => i.Status == "Unlinked"))
+        states.Add(("Unlinked", "Unlinked", "M9 3v3M3 9h3m12 6h3m-6 3v3M8 12l-2 2a3 3 0 0 0 4 4l2-2m0-8 2-2a3 3 0 0 1 4 4l-2 2"));
 }
 <div class="container review-page">
     <header class="owner-heading">
-        <h1>Review dashboard</h1>
-        <div class="owner-tools review-tools">
-            <label class="owner-search">
-                <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
-                    <circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>
-                </svg>
-                <input type="search" id="reviewSearch" aria-label="Search by listing, name or area"
-                       placeholder="Search listings, names or areas" maxlength="150" aria-controls="reviewList" />
-            </label>
-            <select id="reviewFilter" class="riq-input" aria-label="Filter by post type">
-                <option value="">All submissions</option>
-                <option value="Hostel">Hostel listings</option>
-                <option value="Roommate">Roommate ads</option>
-            </select>
-        </div>
+        <h1>@title</h1>
+        <label class="owner-search">
+            <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/>
+            </svg>
+            <input type="search" id="reviewSearch" aria-label="Search by listing, name or area"
+                   placeholder="Search by name or area" maxlength="150" aria-controls="reviewList" />
+        </label>
     </header>
-    <div class="review-tabs" role="group" aria-label="Review status">
-        <button type="button" data-status="Pending" aria-pressed="true">Pending <span></span></button>
-        <button type="button" data-status="Approved" aria-pressed="false">Live <span></span></button>
-        <button type="button" data-status="Denied" aria-pressed="false">Denied <span></span></button>
+    <form class="review-tabs @(states.Count == 4 ? "with-unlinked" : "")" method="get" aria-label="Review status">
+        @foreach (var (value, label, icon) in states)
+        {
+            <button type="submit" name="status" value="@value" data-status="@value"
+                    aria-pressed="@(status == value ? "true" : "false")" aria-controls="reviewList">
+                <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="@icon" /></svg>
+                @label <span>@Model.Count(item => item.Status == value)</span>
+            </button>
+        }
+    </form>
+    <div id="reviewList" data-refresh="ReviewChanged" data-initial="@status" data-kind="@kind">
+        <partial name="_ReviewList" model="Model" />
     </div>
-    <div id="reviewList" data-refresh="ReviewChanged"><partial name="_ReviewList" model="Model" /></div>
-    <section id="reviewEmpty" class="owner-empty" role="status" hidden>
-        <svg viewBox="0 0 24 24" class="line-icon" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6"/></svg>
-        <h2></h2>
-        <button type="button" class="btn-outline-riq" id="clearReview" hidden>Clear filters</button>
-    </section>
     <partial name="_LivePanel" model="@("reviewList")" />
 </div>
 <dialog id="adDetails" aria-label="Roommate ad details">

@@ -1,0 +1,60 @@
+@model ReviewItem
+@{
+    var item = Model;
+    var kind = ViewData["Kind"] as string;
+    var state = item.Status == "Approved" ? "Live" : item.Status;
+}
+<article class="review-row riq-card" id="review-@item.Kind-@item.Id" data-id="@item.Id"
+         data-kind="@item.Kind" data-version="@item.Version" data-state="@item.Status"
+         data-search="@item.Title @item.Author @item.Area" hidden="@(item.Status != (string?)ViewData["Status"])">
+    @if (item.Hostel is { } hostel)
+    {
+        <a class="card-photo" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id" asp-route-section="@kind" aria-label="View @item.Title">
+            <partial name="_ListingMedia" model="hostel" />
+            <span class="post-state" data-state="@item.Status">@state</span>
+        </a>
+        <partial name="_ListingInfo" model="hostel" />
+    }
+    else
+    {
+        var initial = string.IsNullOrWhiteSpace(item.Author) ? "?" :
+            System.Globalization.StringInfo.GetNextTextElement(item.Author.Trim()).ToUpperInvariant();
+        <div class="review-student">
+            <div class="ad-heading">
+                <span>Roommate ad</span>
+                <span class="post-state" data-state="@item.Status">@state</span>
+            </div>
+            <div class="roommate-head">
+                <span class="person-icon" aria-hidden="true">@initial</span>
+                <div>
+                    <h2>@item.Author</h2>
+                    <div class="small text-secondary">@item.Title</div>
+                </div>
+            </div>
+            <div class="listing-location">
+                <span>@item.Area, Lahore</span>
+                <span class="riq-tag">@item.Gender</span>
+            </div>
+            <p class="listing-description">@item.Preferences</p>
+            @if (!string.IsNullOrEmpty(item.Note))
+            {
+                <p class="review-note">Reason for denial — @item.Note</p>
+            }
+        </div>
+    }
+    <div class="review-price">
+        <div class="owner-rent"><strong>Rs. @item.Price.ToString("N0")</strong> <span>/mo</span></div>
+        @if (item.Hostel != null)
+        {
+            <a class="btn-outline-riq review-details" asp-controller="Home" asp-action="Details" asp-route-id="@item.Id" asp-route-section="@kind">View details</a>
+        }
+        else
+        {
+            <button type="button" class="btn-outline-riq ad-details" aria-haspopup="dialog">View details</button>
+        }
+    </div>
+    @if (item.Status != "Unlinked")
+    {
+        <partial name="_ReviewActions" model="item" />
+    }
+</article>

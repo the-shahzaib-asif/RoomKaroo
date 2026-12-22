@@ -4,7 +4,7 @@
         <span>@Model.Area, Lahore</span>
         <span class="riq-tag">@Model.Gender · @(Model.AvailableBeds == 0 ? "Full" : Model.AvailableBeds == 1 ? "1 bed" : $"{Model.AvailableBeds} beds")</span>
     </div>
-    <h2 id="listing-@Model.Id"><a asp-controller="Home" asp-action="Details" asp-route-id="@Model.Id">@Model.Name</a></h2>
+    <h2 id="listing-@Model.Id"><a asp-controller="Home" asp-action="Details" asp-route-id="@Model.Id" asp-route-section="@(ViewData["Kind"] as string)">@Model.Name</a></h2>
     @if (User.IsInRole("Admin"))
     {
         <p class="listing-author">Owner · @Model.OwnerName</p>

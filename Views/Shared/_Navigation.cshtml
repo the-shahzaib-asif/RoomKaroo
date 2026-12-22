@@ -3,7 +3,9 @@
     var links = new List<(string Action, string Text)>();
     if (User.IsInRole("Admin"))
     {
-        links.Add(("Index", "Review dashboard"));
+        links.Add(("Index", "Dashboard"));
+        links.Add(("Hostels", "Hostels"));
+        links.Add(("Roommates", "Roommate ads"));
     }
     else if (User.IsInRole("Lister"))
     {

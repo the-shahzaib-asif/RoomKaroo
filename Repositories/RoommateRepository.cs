@@ -13,7 +13,8 @@ public class RoommateRepository(SqlConnectionFactory connections) : IRoommateRep
         return await conn.QueryAsync<RoommatePost>("""
             SELECT Id, StudentName, University, Area, Gender, Budget, Preferences, StudentId,
                 ReviewStatus, ReviewNote, ReviewVersion
-            FROM Roommates WHERE IsArchived=0 AND (ReviewStatus='Approved' OR StudentId=@studentId)
+            FROM Roommates WHERE IsArchived=0 AND StudentId IS NOT NULL
+                AND (ReviewStatus='Approved' OR StudentId=@studentId)
             ORDER BY CASE WHEN StudentId=@studentId THEN 0 ELSE 1 END, Id DESC
             """, new { studentId });
     }

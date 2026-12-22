@@ -32,16 +32,12 @@
                 <button type="submit" class="btn-outline-riq delete-button" data-id="@Model.Id">Delete my ad</button>
             </form>
         }
-        else if (Model.StudentId != null)
+        else
         {
             <button type="button" class="btn-dark-riq contact-student" data-id="@Model.Id"
                     data-name="@Model.StudentName" data-context="@Model.University · @Model.Area" aria-haspopup="dialog">
                 Message student
             </button>
-        }
-        else
-        {
-            <span class="small text-secondary">Messaging unavailable</span>
         }
     </div>
 </article>
