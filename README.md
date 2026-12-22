@@ -13,9 +13,11 @@ The first startup with a configured password creates one administrator at `admin
 ## Review a submission
 
 - Owners submit hostels from **List a hostel**. Students submit ads from **Roommates**.
-- An administrator opens **Review dashboard**, filters by post type and checks the **Pending** tab. Open a hostel to inspect its photos and details. A denial can include a reason.
+- **Dashboard** shows recent requests and a live preview. **Hostels** and **Roommate ads** have separate Pending, Live and Denied views. Open a card to inspect details. A denial can include a reason.
+- Admins get a bell notification for each submission or resubmission. Opening an alert marks only that alert read. Decisions and withdrawals clear the corresponding admin alert. The queue count tracks pending work independently.
+- An owner can preview only their own hostels. Guests and students see recommendations for approved hostels.
 - Approval makes the post visible. **Live** allows unpublishing. **Denied** allows reconsideration. Editing a hostel returns it to review. Existing listings and ads keep their published status on the first upgrade.
-- Authors receive decisions in the notification bell. Only participants can open chat history. An ad without a linked account cannot receive messages.
+- Authors receive decisions in the notification bell. Only participants can open chat history. Older roommate ads without a linked account remain in the admin-only **Unlinked** view. Their authors can post again while signed in to receive messages.
 
 ## Tests
 

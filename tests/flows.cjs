@@ -11,6 +11,7 @@ async function capture(page, name) {
   if (!process.env.ROOMIQ_SCREENSHOTS) return;
   const path = require("node:path").join(process.env.ROOMIQ_SCREENSHOTS, name + ".jpg");
   await page.locator("#feedback").waitFor({ state: "hidden" });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path, fullPage: true, quality: 90 });
 }
 const errors = [];
@@ -145,6 +146,18 @@ async function main() {
     }
     const [s, t] = await Promise.all([signup("Finder", 1), signup("Finder", 2)]);
     const [o, u] = await Promise.all([signup("Lister", 1), signup("Lister", 2)]);
+    await open(guest, "/Identity/Account/Register");
+    await guest.fill('[name="Input.FullName"]',"Student");
+    await guest.fill('[name="Input.Email"]',s.login.email.toUpperCase());
+    await guest.selectOption('[name="Input.UserRole"]',"Lister");
+    await guest.fill('[name="Input.Password"]',"ValidTest1!");
+    await guest.fill('[name="Input.ConfirmPassword"]',"ValidTest1!");
+    await guest.click("#registerSubmit");
+    await guest.locator('[data-valmsg-for="Input.Email"]').filter({hasText:"already registered"}).waitFor();
+    const duplicate = await guest.innerText("#registerForm");
+    check((duplicate.match(/already registered/g)||[]).length===1 && !duplicate.includes("already taken"),
+      "duplicate student email on owner signup produces a single inline error");
+    await open(guest, "/Home/FinderHome");
     await open(s, "/Home/ListerDashboard");
     check(s.url().includes("/Identity/Account/AccessDenied"), "student denied owner route");
     await open(s, "/Home/FinderHome");
@@ -321,6 +334,8 @@ async function main() {
       "live listing has View details and approval reaches only its owner");
     await admin.click('[data-status="Pending"]');
     await clearNotices(o);
+    check((await u.request.get("/Home/Photo/"+id+"?position=1")).status()===404,
+      "another owner cannot open the listing gallery directly");
     check((await guest.request.get("/Home/Photo/"+id+"?position=1")).ok(),"approval publishes retained gallery");
     await Promise.all(
       [guest, s, o].map((p) => p.getByText(tag, { exact: true }).first().waitFor()),
@@ -533,6 +548,8 @@ async function main() {
     await roomCard.waitFor();
     check((await admin.textContent("#noticeList")).includes("Roommate ad awaiting review · "+names.Finder[0]) &&
       await roomCard.locator("h2").textContent() === names.Finder[0], "admin receives roommate ad with student name");
+    check(await admin.isVisible(".live-preview .preview-entry") && await admin.isVisible("#queueTitle"),
+      "dashboard shows recent requests beside the live listing preview");
     await admin.click("#bell");
     await capture(admin, "admin-request");
     await admin.keyboard.press("Escape");
@@ -663,18 +680,51 @@ async function main() {
     await admin.waitForSelector("#reviewEmpty");
     await admin.waitForFunction(() => window.Room?.online);
     await guest.getByText("Campus Lodge", {exact:true}).waitFor();
+    const existingPath = await guest.locator(".riq-card").filter({hasText:"Campus Lodge"}).getByText("View details").getAttribute("href");
+    check((await u.request.get(existingPath)).status() === 404 &&
+      (await u.request.get("/Home/FilterHostelsAjax")).status() === 403,
+      "a fresh owner cannot load another owner's detail page or the student results panel");
+    check(await post(u,"AddHostel",{...validListing, Name:"Maple Student House"}) === 200, "fresh owner submits their own hostel");
+    await open(u,"/Home/ListerDashboard");
+    await u.getByText("View details",{exact:true}).click();
+    await u.waitForSelector(".rent-panel");
+    check((await u.innerText("main")).includes("Maple Student House") && !/More hostels|Campus Lodge/.test(await u.innerText("main")),
+      "pending preview shows only the fresh owner's own hostel");
+    await capture(u,"owner-preview");
+    const freshId = Number(new URL(u.url()).pathname.split("/").at(-1));
+    await admin.locator(".review-row:visible").filter({hasText:"Maple Student House"}).waitFor();
+    await capture(admin,"hostel-review");
+    await decide("Hostel","Approved");
+    await guest.getByText("Maple Student House",{exact:true}).waitFor();
+    await u.reload();
+    check(!/More hostels|Campus Lodge/.test(await u.innerText("main")) &&
+      !(await (await o.request.get(existingPath)).text()).includes("Maple Student House"),
+      "approved owner previews also exclude all recommendations");
+    for (const visitor of [s, guest]) {
+      const html = await (await visitor.request.get(existingPath)).text();
+      check(html.includes("More hostels") && html.includes("Maple Student House"), "student and guest discovery retains approved recommendations");
+    }
+    check(await post(u,"DeleteHostel",{id:freshId})===200,"test owner withdraws their own listing");
+    await admin.locator("#review-Hostel-"+freshId).waitFor({state:"detached"});
     await badge(o,"notification",3);
     check(await guest.isVisible(".riq-card"),"approve from full detail view publishes to students");
     await admin.click('[data-status="Approved"]');
-    await admin.selectOption("#reviewFilter","Roommate");
+    await admin.locator('.main-links a[href$="/Admin/Roommates"]').click();
+    await admin.waitForFunction(() => window.Room?.online);
+    await admin.click('.review-tabs [data-status="Approved"]');
     await admin.getByText("No live posts").waitFor();
-    await admin.selectOption("#reviewFilter","Hostel");
+    check(!await admin.locator(".review-row[data-kind=Hostel]").count(), "roommate section excludes hostels on the server");
+    await admin.locator('.main-links a[href$="/Admin/Hostels"]').click();
+    await admin.waitForFunction(() => window.Room?.online);
+    check(await admin.isVisible(".review-row[data-kind=Hostel]") &&
+      !await admin.locator(".review-row[data-kind=Roommate]").count(),"hostel section opens live when no approvals are pending");
     await decide("Hostel","Denied","No longer accepting residents");
     await guest.getByText("Campus Lodge",{exact:true}).waitFor({state:"detached"});
     await badge(o,"notification",4);
     check(!(await guest.getByText("Campus Lodge").count()), "admin can filter and unpublish live content with a new author alert");
-    await admin.selectOption("#reviewFilter","");
-    await admin.click('[data-status="Pending"]');
+    await admin.locator('.main-links a[href$="/Admin"]').click();
+    await admin.waitForFunction(() => window.Room?.online);
+    await admin.click('.review-tabs [data-status="Pending"]');
     const newHostel = await post(o,"AddHostel",{...validListing,Name:"Garden Campus Lodge"});
     const newAd = await post(t,"AddRoommate",{University:"PUCIT",Area:"Model Town",Gender:"Girls",Budget:18500,Preferences:preferences});
     await badge(admin,"notification",2);
@@ -687,7 +737,27 @@ async function main() {
     check((await admin.locator('.review-row:visible').count())===2 &&
       (await admin.textContent("#noticeList .unread")).includes(names.Finder[1]),
       "reading one submission leaves the other unread and both pending");
-    await admin.click('[data-status="Denied"]');
+    await capture(admin,"review-overview");
+    check((await admin.locator(".review-row:visible").first().getAttribute("data-kind")) === "Roommate",
+      "most recent request is first across both types");
+    for (const section of ["Hostels","Roommates"]) {
+      await open(admin,"/Admin/"+section);
+      const kind = section === "Hostels" ? "Hostel" : "Roommate";
+      const origin = await admin.evaluate(()=>performance.timeOrigin);
+      for (const status of ["Approved","Denied","Pending"]) {
+        const btn = admin.locator('.review-tabs button[data-status="'+status+'"]');
+        await btn.click();
+        const expected = Number(await btn.locator("span").textContent());
+        const shown = admin.locator(".review-row:visible");
+        check((await btn.getAttribute("aria-pressed"))==="true" &&
+          (await shown.count())===expected &&
+          await shown.evaluateAll((els,[kind,status])=>els.every(e=>e.dataset.kind===kind && e.dataset.state===status),[kind,status]) &&
+          await admin.evaluate(()=>performance.timeOrigin)===origin, section+" "+status+" filter changes results in place");
+      }
+      await layout(admin);
+    }
+    await open(admin,"/Admin");
+    await admin.click('.review-tabs [data-status="Denied"]');
     await admin.click("#bell");
     await admin.locator("#noticeList .unread").click();
     await admin.waitForSelector('.review-row[data-kind="Roommate"]:target');
