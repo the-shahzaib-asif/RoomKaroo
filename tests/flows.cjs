@@ -4,7 +4,15 @@ const { randomUUID } = require("node:crypto");
 const run = randomUUID().slice(0, 8);
 const baseURL = process.argv[2];
 assert.match(baseURL, /^http:\/\/127\.0\.0\.1:\d+$/, "Use npm test from the tests folder");
-const tag = "Campus test " + run;
+const tag = "Canal View Student Residence";
+const names = { Finder: ["Sara Malik", "Ayesha Khan"], Lister: ["Zain Ahmed", "Amir Ali"] };
+const preferences = "Looking for a quiet roommate near campus. Shared kitchen and Wi-Fi preferred.";
+async function capture(page, name) {
+  if (!process.env.ROOMIQ_SCREENSHOTS) return;
+  const path = require("node:path").join(process.env.ROOMIQ_SCREENSHOTS, name + ".jpg");
+  await page.locator("#feedback").waitFor({ state: "hidden" });
+  await page.screenshot({ path, fullPage: true, quality: 90 });
+}
 const errors = [];
 let count = 0;
 async function main() {
@@ -12,7 +20,15 @@ async function main() {
   try {
     async function page() {
       const p = await browser.newPage({ baseURL });
-      p.setDefaultTimeout(12000);
+      p.setDefaultTimeout(20000);
+      p.on("console", m => {
+        if (m.type() === "error" && /SignalR|WebSocket|negotiat|connection/i.test(m.text()))
+          console.log("Connection diagnostic", m.text().split("?")[0].slice(0,220));
+      });
+      p.on("requestfailed", req => {
+        if (req.url().startsWith(baseURL) && req.failure()?.errorText !== "net::ERR_ABORTED")
+          console.log("Failed request", new URL(req.url()).pathname, req.failure()?.errorText);
+      });
       await p.route("https://**", (route) => route.abort());
       p.on("pageerror", (e) => errors.push(e.message));
       p.on("response", (r) => {
@@ -32,7 +48,7 @@ async function main() {
     async function signup(role, n) {
       const p = await page();
       await open(p, "/Identity/Account/Register");
-      await p.fill('[name="Input.FullName"]', role + " " + n + " " + run);
+      await p.fill('[name="Input.FullName"]', names[role][n-1]);
       await p.fill('[name="Input.Email"]', role + n + run + "@example.test");
       await p.selectOption('[name="Input.UserRole"]', role);
       const pw = "Qa!" + randomUUID();
@@ -87,6 +103,20 @@ async function main() {
     await layout(guest);
     await open(guest, "/Identity/Account/Register");
     await layout(guest);
+    await open(guest, "/Admin");
+    check(guest.url().includes("/Identity/Account/Login"), "guest cannot open the dashboard by URL");
+    check((await guest.request.post("/Admin/DecideAjax")).status() === 401, "guest cannot post decisions");
+    await open(guest, "/Identity/Account/Register?userRole=Admin");
+    check(await guest.inputValue('[name="Input.UserRole"]') === "Finder" &&
+      !(await guest.locator('option[value="Admin"]').count()), "registration cannot preselect administrator");
+    const invalidRole = await guest.request.post("/Identity/Account/Register", { form: {
+      "Input.FullName":"Invalid role", "Input.Email":run+"@example.test", "Input.UserRole":"Admin",
+      "Input.Password":"Example123", "Input.ConfirmPassword":"Example123",
+      __RequestVerificationToken: await guest.locator("#registerForm input[name=__RequestVerificationToken]").inputValue()
+    }});
+    check((await invalidRole.text()).includes("Choose a valid account type.") &&
+      (await guest.request.get("/Admin", {headers:{"X-Requested-With":"XMLHttpRequest"}})).status()===401,
+      "Identity rejects an administrator signup on the server");
     await open(guest, "/Home/FinderHome");
     const admin = await page();
     await open(admin, "/Identity/Account/Login");
@@ -122,6 +152,9 @@ async function main() {
     check(o.url().includes("/Identity/Account/AccessDenied"), "owner denied student route");
     await open(o, "/Home/ListerDashboard");
     for (const p of [s, o]) {
+      const direct = await p.request.get("/Admin?role=Admin");
+      check(direct.url().includes("/Identity/Account/AccessDenied") && !(await direct.text()).includes('id="reviewList"'),
+        "direct admin URL is denied regardless of query role");
       check((await p.request.get("/Admin", { headers: { "X-Requested-With": "XMLHttpRequest" } })).status() === 403,
         "review queue restricted to admin");
       check((await p.request.post("/Admin/DecideAjax", { form: { Kind:"Hostel",Id:1,Version:1,Status:"Approved",
@@ -207,7 +240,26 @@ async function main() {
     check(before !== await cover.getAttribute("src") && (await o.innerText("main")).includes("Laundry") &&
         (await o.innerText("main")).includes("Quiet rooms"), "photo switch, descriptions and amenities");
     await open(o, "/Home/ListerDashboard");
-    await admin.locator(".review-row").filter({hasText: tag}).waitFor();
+    const requestCard = admin.locator("#review-Hostel-"+id);
+    await requestCard.waitFor();
+    await badge(admin,"notification",1);
+    check(await admin.isVisible("#bell") && (await admin.textContent("#noticeList")).includes("Hostel awaiting review · " + tag) &&
+      (await requestCard.innerText()).includes(names.Lister[0]), "admin receives the live hostel request, correct owner and bell count");
+    await admin.fill("#reviewSearch","unmatched");
+    await admin.waitForSelector("#reviewEmpty");
+    await admin.fill("#reviewSearch",names.Lister[0]);
+    check(await requestCard.isVisible(), "admin can find the submission by owner name");
+    await admin.click('[data-status="Approved"]');
+    await admin.click("#bell");
+    await admin.click('#noticeList a[href$="#review-Hostel-'+id+'"]');
+    await requestCard.waitFor();
+    await badge(admin,"notification",0);
+    check(await admin.isHidden("#notifications") && !(await admin.inputValue("#reviewSearch")),
+      "admin notice opens the right card and clears unrelated filters");
+    check(await o.isVisible(".owner-actions a:has-text('View details')") &&
+      (await o.getAttribute(".owner-actions .btn-dark-riq","href")) === (await requestCard.locator(".review-details").getAttribute("href")),
+      "owner and admin cards link directly to the same listing");
+    await layout(o);
     check(!(await guest.getByText(tag).count()) && await o.isVisible('[data-state="Pending"]') &&
       !(await o.locator(".owner-stats,.inquiry-preview,.owner-columns").count()), "owner sees pending card without chat and totals");
     await o.fill("#ownerSearch", "unrelated-test");
@@ -233,10 +285,18 @@ async function main() {
     await admin.waitForSelector("#reviewEmpty");
     await admin.waitForFunction(() => window.Room?.online);
     check(admin.url().endsWith("/Admin"),"deny from the detail screen returns to the queue");
-    await o.getByText(/Please check the rent/).waitFor();
+    await o.locator("#ownerPanel .review-note").filter({ hasText: "Please check the rent" }).waitFor();
+    await badge(admin,"notification",0);
+    check(await admin.isHidden("#notificationCount"),"decision clears the resolved request from the admin unread count");
     await badge(o,"notification",1);
     check(!(await s.getByText(tag).count()) && (await o.innerText("#noticeList")).includes("Hostel listing denied"),
       "denial hidden from search and delivered privately");
+    await o.fill("#ownerSearch","no-match");
+    await o.click("#bell");
+    await o.click('#noticeList a[href$="#property-'+id+'"]');
+    await o.waitForSelector("#property-"+id+":target");
+    await badge(o,"notification",0);
+    check(!(await o.inputValue("#ownerSearch")),"owner notice reveals the correct filtered-out card");
     await o.click(".edit-listing");
     check((await o.inputValue("#hName"))===tag && (await o.locator(".current-photos img").count())===2 &&
       await o.isChecked('[name=Amenities][value="Laundry"]'), "edit preloads gallery, name and amenities");
@@ -245,12 +305,21 @@ async function main() {
     await o.waitForSelector("#publishedListing");
     await open(o,"/Home/ListerDashboard");
     await admin.waitForSelector('.review-row[data-state="Pending"][data-version="3"]');
+    await badge(admin,"notification",1);
+    check((await admin.textContent("#noticeList")).includes("Updated hostel awaiting review"),"resubmission delivers a new admin alert");
     const reviewToken = await admin.locator("#decisionForm [name=__RequestVerificationToken]").inputValue();
     const stale = await admin.request.post("/Admin/DecideAjax",{form:{Kind:"Hostel",Id:id,Version:1,Status:"Approved",__RequestVerificationToken:reviewToken}});
     check(stale.status()===409,"outdated decision cannot approve edited content");
     await decide("Hostel","Approved");
-    await badge(o,"notification",2);
+    await badge(o,"notification",1);
     await o.waitForSelector('.post-state[data-state="Approved"]');
+    await badge(admin,"notification",0);
+    await admin.click('[data-status="Approved"]');
+    await requestCard.waitFor();
+    check((await o.textContent("#noticeList")).includes("Hostel listing approved · " + tag) &&
+      await requestCard.locator(".review-details").isVisible() && await u.isHidden("#notificationCount"),
+      "live listing has View details and approval reaches only its owner");
+    await admin.click('[data-status="Pending"]');
     await clearNotices(o);
     check((await guest.request.get("/Home/Photo/"+id+"?position=1")).ok(),"approval publishes retained gallery");
     await Promise.all(
@@ -263,9 +332,9 @@ async function main() {
     await Promise.all([layout(o), layout(s), layout(guest)]);
     check((await post(u, "DeleteHostel", { id })) === 404, "owner cannot delete another listing");
     check((await post(s, "DeleteHostel", { id })) === 403, "student cannot delete listing");
-    const results = s.waitForResponse(r => r.url().includes("FilterHostelsAjax") && r.url().includes(run));
+    const results = s.waitForResponse(r => r.url().includes("FilterHostelsAjax") && r.url().includes("Canal"));
     const originalPage = await s.evaluate(() => performance.timeOrigin);
-    await s.fill("#searchBox", run);
+    await s.fill("#searchBox", "Canal");
     const response = await results;
     check(response.ok() && response.request().resourceType() === "fetch" &&
       !(await response.text()).includes("<html") && !await s.locator("form#filters").count() &&
@@ -302,7 +371,7 @@ async function main() {
       (await post(s, "SendInquiry", { hostelId: id, message: "  " })) === 400,
       "empty inquiry rejected",
     );
-    const question = "Is a visit possible " + run + "?";
+    const question = "Can I visit on Saturday morning?";
     await s.fill("#inqMsg", question);
     await s.click("#inquiryForm button");
     await badge(o, "message", 1);
@@ -339,6 +408,16 @@ async function main() {
       "other accounts have no inquiry access",
     );
     await badge(o, "message", 0);
+    async function verifyPartner(p, name, context) {
+      const partner = await p.locator(".chat-header strong").textContent();
+      const selected = await p.locator(".inbox-link[aria-current] strong").textContent();
+      check(partner === name && selected === name && (await p.innerText(".chat-header")).includes(context),
+        "chat header and selected thread show the correct partner " + name + " and context " + context);
+    }
+    await verifyPartner(s,names.Lister[0],"Owner · "+tag);
+    await verifyPartner(o,names.Finder[0],"Student · "+tag);
+    check((await admin.request.get(threadPath, {headers:{"X-Requested-With":"XMLHttpRequest"}})).status() === 403,
+      "admin cannot read private hostel inquiries");
     check(!/Connecting|Live/.test(await o.innerText("footer")) && await s.isHidden("#chatState"),
       "normal SignalR connection stays in the background");
     check(await o.evaluate(() => {
@@ -362,12 +441,13 @@ async function main() {
         } catch { return false; }
       }, [thread, body, key]);
     }
-    const ownerReply = "Yes, visit tomorrow at 3 " + run;
+    const ownerReply = "Yes, Saturday at 11 AM works.";
     const studentReply = "Thanks! <b>I'll visit</b> " + run;
     await s.fill("#chatInput", "Do not erase my draft");
     await send(o, ownerReply);
     await s.locator("#history .theirs").getByText(ownerReply).waitFor();
     check((await s.inputValue("#chatInput")) === "Do not erase my draft", "owner to student live delivery preserves drafts");
+    await capture(o, "owner-chat");
     await s.fill("#chatInput", studentReply);
     await s.press("#chatInput", "Enter");
     await o.locator("#history .theirs").getByText(studentReply).waitFor();
@@ -441,19 +521,41 @@ async function main() {
     await s.fill("#University", "PUCIT");
     await s.fill("#Area","Faisal Town");
     await s.fill("#Budget", "18000");
-    await s.fill("#Preferences", tag);
+    await s.fill("#Preferences", preferences);
+    await s.selectOption("#Gender","Girls");
     await s.click("#roommateForm button");
-    await s.getByText(tag).waitFor();
+    await s.getByText(preferences).waitFor();
     const adId = await s.locator(".delete-button").first().getAttribute("data-id");
-    check(!await t.getByText(tag).count() && await post(t,"ContactRoommate",{id:adId,message:"hello"})===404,
+    check(!await t.getByText(preferences).count() && await post(t,"ContactRoommate",{id:adId,message:"hello"})===404,
       "roommate ad invisible and messaging unavailable pending review");
-    await decide("Roommate","Denied","Add your living preferences.");
+    await badge(admin,"notification",1);
+    const roomCard = admin.locator("#review-Roommate-"+adId);
+    await roomCard.waitFor();
+    check((await admin.textContent("#noticeList")).includes("Roommate ad awaiting review · "+names.Finder[0]) &&
+      await roomCard.locator("h2").textContent() === names.Finder[0], "admin receives roommate ad with student name");
+    await admin.click("#bell");
+    await capture(admin, "admin-request");
+    await admin.keyboard.press("Escape");
+    await roomCard.locator(".ad-details").click();
+    check((await admin.innerText("#adDetails")).includes(preferences) && (await admin.innerText("#adDetails")).includes("PUCIT"),
+      "roommate details include preferences and university");
+    await capture(admin, "roommate-review");
+    await admin.click('#adDetails [data-decision="Denied"]');
+    await admin.fill("#reviewNote","Add your living preferences.");
+    await admin.click("#confirmReview");
+    await badge(admin,"notification",0);
     await badge(s,"notification",1);
     await s.getByText(/Add your living preferences/).waitFor();
     await admin.click('[data-status="Denied"]');
     await decide("Roommate","Approved");
     await badge(s,"notification",2);
-    await t.getByText(tag).waitFor();
+    await t.getByText(preferences).waitFor();
+    await s.click("#bell");
+    await capture(s,"student-decisions");
+    await s.keyboard.press("Escape");
+    check((await s.textContent("#noticeList")).includes("Roommate ad denied") &&
+      (await s.textContent("#noticeList")).includes("Roommate ad approved") &&
+      await t.isHidden("#notificationCount"), "both roommate decisions reach the author only");
     await admin.click('[data-status="Pending"]');
     check(await post(s,"ContactRoommate",{id:adId,message:"hello"})===404 &&
       await post(o,"ContactRoommate",{id:adId,message:"hello"})===403,
@@ -461,22 +563,36 @@ async function main() {
     const priorUnread = Number(await s.textContent("#messageCount"));
     check(priorUnread === 0, "viewing the latest hostel message clears earlier unread counts");
     await t.click(".contact-student");
+    check(await t.textContent("#contactName")==="Message "+names.Finder[0] &&
+      (await t.textContent("#contactContext")).includes("PUCIT"),"roommate inquiry identifies the student and university");
     await t.fill("#introMessage","Is a quiet roommate okay?");
     await t.click('#roommateContact button[type="submit"]');
     await t.locator("#history .mine").getByText("Is a quiet roommate okay?").waitFor();
     const peerPath = new URL(t.url()).pathname;
     await badge(s,"message",priorUnread+1);
+    await badge(s,"notification",3);
+    check((await s.textContent("#noticeList")).includes("Roommate inquiry from "+names.Finder[1]) &&
+      await t.isHidden("#notificationCount") && await t.isHidden("#messageCount"),
+      "only the ad author receives the named roommate inquiry alert");
+    await verifyPartner(t,names.Finder[0],"Roommate · PUCIT · Faisal Town");
     check((await o.request.get(peerPath)).status()===404 && !(await o.innerText("main")).includes("quiet roommate"),
       "private roommate chat excluded from owner inbox");
-    await open(s,peerPath);
+    await s.click("#bell");
+    await s.click('#noticeList a[href$="'+peerPath+'"]');
+    await s.waitForFunction(() => window.Room?.online);
+    await s.waitForSelector(".chat-header");
+    await badge(s,"notification",2);
+    check(await s.locator(".notice-row.unread").count() === 2, "opening one notification preserves both unrelated unread decisions");
+    await verifyPartner(s,names.Finder[1],"Roommate · PUCIT · Faisal Town");
     await badge(s,"message",priorUnread);
     await send(s,"Yes, that works.");
     await t.locator("#history .theirs").getByText("Yes, that works.").waitFor();
     await send(t,"Let's discuss the budget.");
     await s.locator("#history .theirs").getByText("Let's discuss the budget.").waitFor();
     await open(s,peerPath);
-    check((await s.innerText("#history")).includes("Let's discuss the budget.") && await s.isVisible("a[href*='#ad-']"),
+    check((await s.innerText("#history")).includes("Let's discuss the budget.") && await s.isVisible(".chat-header a[href$='#ad-" + adId + "']"),
       "private student chat works both ways and survives reload");
+    await capture(s,"roommate-chat");
     await Promise.all([s,t].map(p=>open(p,"/Home/Roommates")));
     await layout(s);
     const del = s.locator(".delete-button").first();
@@ -490,8 +606,8 @@ async function main() {
     check(await del.isVisible(), "cancel keeps roommate ad");
     await del.click();
     await s.click("#acceptAction");
-    await t.getByText(tag).waitFor({ state: "detached" });
-    check(!(await t.getByText(tag).count()), "live roommate add and delete");
+    await t.getByText(preferences).waitFor({ state: "detached" });
+    check(!(await t.getByText(preferences).count()), "live roommate add and delete");
     await open(t,peerPath);
     await t.waitForSelector(".chat-closed");
     check(await t.isHidden("#composer"),"deleting roommate ad closes its private thread");
@@ -518,6 +634,7 @@ async function main() {
     await s.locator("#logoutForm button").click();
     await s.click("#acceptAction");
     check(new URL(s.url()).pathname === "/", "sign out");
+    await s.waitForFunction(() => window.Room?.online);
     await open(s, "/Home/Roommates");
     check(s.url().includes("/Identity/Account/Login"), "private pages require reauthentication");
     await s.fill('[name="Input.Email"]', s.login.email);
@@ -556,6 +673,32 @@ async function main() {
     await guest.getByText("Campus Lodge",{exact:true}).waitFor({state:"detached"});
     await badge(o,"notification",4);
     check(!(await guest.getByText("Campus Lodge").count()), "admin can filter and unpublish live content with a new author alert");
+    await admin.selectOption("#reviewFilter","");
+    await admin.click('[data-status="Pending"]');
+    const newHostel = await post(o,"AddHostel",{...validListing,Name:"Garden Campus Lodge"});
+    const newAd = await post(t,"AddRoommate",{University:"PUCIT",Area:"Model Town",Gender:"Girls",Budget:18500,Preferences:preferences});
+    await badge(admin,"notification",2);
+    await admin.waitForSelector('.review-tabs [data-status="Pending"] span:text-is("2")');
+    check(newHostel===200 && newAd===200 && (await admin.locator(".review-row:visible").count())===2,
+      "mixed pending queue and admin unread count both reach two");
+    await admin.click("#bell");
+    await admin.locator('#noticeList .unread').filter({hasText:"Garden Campus Lodge"}).click();
+    await badge(admin,"notification",1);
+    check((await admin.locator('.review-row:visible').count())===2 &&
+      (await admin.textContent("#noticeList .unread")).includes(names.Finder[1]),
+      "reading one submission leaves the other unread and both pending");
+    await admin.click('[data-status="Denied"]');
+    await admin.click("#bell");
+    await admin.locator("#noticeList .unread").click();
+    await admin.waitForSelector('.review-row[data-kind="Roommate"]:target');
+    await badge(admin,"notification",0);
+    await layout(admin);
+    const pendingAd = await admin.getAttribute('.review-row:visible[data-kind="Roommate"]',"data-id");
+    const pendingHostel = await admin.getAttribute('.review-row:visible[data-kind="Hostel"]',"data-id");
+    check(await post(t,"DeleteRoommate",{id:pendingAd})===200 && await post(o,"DeleteHostel",{id:pendingHostel})===200,
+      "authors can withdraw pending submissions");
+    await admin.waitForSelector("#reviewEmpty");
+    check((await admin.textContent('[data-status="Pending"] span'))==="0","withdrawals clear the live review queue");
     check(!errors.length, "no page or server errors");
     console.log(count + " passed");
   } finally {
